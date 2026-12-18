@@ -48,6 +48,8 @@
   .bpbox { grid-column:span 2; }
   .bp { display:flex; align-items:center; gap:8px; }
   .bp span { font-size:26px; color:var(--muted); }
+  #sigPrev img { display:block; max-width:260px; max-height:110px; margin:4px auto 12px; }
+  .sigfile { text-align:center; color:var(--green); font-weight:600; margin:4px 0 12px; }
   .mode { max-width:680px; margin:0 auto 10px; display:flex; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:4px; gap:4px; }
   .mode button { flex:1; border:0; background:none; border-radius:10px; padding:11px 6px; font-size:16px; font-weight:600; color:var(--muted); }
   .mode button.on { background:var(--navy); color:#fff; }
@@ -195,6 +197,15 @@
       <label>Disposition</label>
       <div class="chips" id="f_disp"></div>
       <input id="f_disp_other" placeholder="Referral to / other (optional)" style="margin-top:8px">
+    </div>
+  </details>
+  <details class="card" id="sigCard" open hidden>
+    <summary>Signature (digital)</summary>
+    <div class="body">
+      <div id="sigPrev"></div>
+      <button class="add" id="sigBtn">Upload signature (photo or PDF)</button>
+      <input type="file" id="sigFile" accept="image/*,application/pdf,.pdf" hidden>
+      <div class="hint" id="sigHint"></div>
     </div>
   </details>
 </main>
@@ -534,9 +545,11 @@ async function buildPDF(sig = null) {
   // Physical: blank space to sign and stamp by hand. Digital: his signature image.
   need(70); y -= 52;
   if (sig) {
-    const img = await pdf.embedPng(sig);
-    const h = 44, w = Math.min(160, img.width * h / img.height);
-    page.drawImage(img, { x: R - 170 + (170 - w) / 2, y: y + 2, width: w, height: h });
+    const img = sig.type === "pdf" ? (await pdf.embedPdf(sig.bytes, [0]))[0] : await pdf.embedPng(sig.bytes);
+    let h = 44, w = img.width * h / img.height;
+    if (w > 160) { w = 160; h = img.height * w / img.width; }
+    const at = { x: R - 170 + (170 - w) / 2, y: y + 2, width: w, height: h };
+    if (sig.type === "pdf") page.drawPage(img, at); else page.drawImage(img, at);
   }
   page.drawLine({ start: { x: R - 170, y }, end: { x: R, y }, thickness: 0.6, color: GREY });
   txt(DOCTOR_SIGN[0], R - 170, y - 11, bold, 9);
@@ -615,7 +628,7 @@ if (location.hash === "#setup") {
     const r = await fetch(`https://api.github.com/repos/${RECORDS_REPO}`, { headers: { Authorization: "Bearer " + k } }).catch(() => null);
     if (!r || !r.ok) { $("#rmsg").textContent = "That key did not work. Check it and try again."; return; }
     store.set("recordsKey", k); $("#rmsg").textContent = "Saved. Records will now go to GitHub.";
-    history.replaceState(null, "", location.pathname); flushOutbox(); getSignature();
+    history.replaceState(null, "", location.pathname); flushOutbox();
   };
 }
 
@@ -626,8 +639,8 @@ async function make(sendIt) {
   if (!mode) { toast("Choose Physical or Digital first"); return; }
   let sig = null;
   if (mode === "digital") {
-    sig = await getSignature();
-    if (!sig) { toast("Signature not set up on this phone yet. Choose Physical, or ask Daanish to finish setup."); return; }
+    sig = getSignature();
+    if (!sig) { toast("Please upload your signature first"); $("#sigCard").open = true; $("#sigCard").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   }
   let bytes;
   try { bytes = await buildPDF(sig); }
@@ -644,20 +657,60 @@ async function make(sendIt) {
   if (sendIt) { const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); toast("PDF saved"); }
   else window.open(url, "_blank");
 }
-// Signature lives in the private records repo, never in this public app. Cached on the phone after first fetch.
-async function getSignature() {
-  const cached = store.get("signature", "");
-  if (cached) return Uint8Array.from(atob(cached), c => c.charCodeAt(0));
-  const key = store.get("recordsKey", "");
-  if (!key) return null;
-  try {
-    const r = await fetch(`https://api.github.com/repos/${RECORDS_REPO}/contents/signature.png`, { headers: { Authorization: "Bearer " + key, Accept: "application/vnd.github.raw" }, cache: "no-store" });
-    if (!r.ok) return null;
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    store.set("signature", btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")));
-    return bytes;
-  } catch { return null; }
+// ===== Signature: he uploads it on his phone; it is kept only on his phone =====
+const toB64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+function getSignature() {
+  const s = store.get("sig", null);
+  return s ? { type: s.type, bytes: fromB64(s.data), name: s.name } : null;
 }
+
+// A photo: make the paper transparent and trim the edges, so only the ink sits on the prescription
+async function cleanSignatureImage(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 900 / bmp.width);
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d"); ctx.drawImage(bmp, 0, 0, w, h);
+  const im = ctx.getImageData(0, 0, w, h), d = im.data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    d[i + 3] = lum > 200 ? 0 : lum < 130 ? 255 : Math.round((200 - lum) / 70 * 255);
+    if (d[i + 3] > 40) { const p = i / 4, x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 <= x0 || y1 <= y0) throw new Error("empty");
+  ctx.putImageData(im, 0, 0);
+  const pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  const out = document.createElement("canvas"); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext("2d").drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out.toDataURL("image/png").split(",")[1];
+}
+
+function showSignature() {
+  const s = store.get("sig", null);
+  $("#sigCard").hidden = mode !== "digital";
+  $("#sigPrev").innerHTML = !s ? "" : s.type === "png"
+    ? `<img src="data:image/png;base64,${s.data}" alt="Your signature">`
+    : `<div class="sigfile">✓ ${esc(s.name || "Signature PDF")} saved</div>`;
+  $("#sigBtn").textContent = s ? "Change signature" : "Upload signature (photo or PDF)";
+  $("#sigHint").textContent = s ? "Saved on this phone. It will be used on every digital prescription." : "Choose your signature.pdf or a photo of your signature on white paper. You only need to do this once.";
+}
+$("#sigBtn").onclick = () => $("#sigFile").click();
+$("#sigFile").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await PDFLib.PDFDocument.load(bytes); // check it opens
+      store.set("sig", { type: "pdf", data: toB64(bytes), name: file.name });
+    } else {
+      store.set("sig", { type: "png", data: await cleanSignatureImage(file), name: file.name });
+    }
+    if (!store.get("sig", null)) throw new Error("too big");
+    showSignature(); toast("Signature saved");
+  } catch (err) { console.error(err); toast("Could not use that file. Try a clear photo or the signature PDF."); }
+};
 
 function bp() { const s = val("v_sys"), d = val("v_dia"); return s && d ? `${s}/${d}` : s || d; }
 // jump to the second BP box after 3 digits
@@ -668,6 +721,8 @@ function setMode(m) {
   mode = m; store.set("printType", m);
   $("#mode").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === m));
   $("#make").textContent = m === "physical" ? "Make PDF to Print" : "Make PDF & Send";
+  showSignature();
+  if (m === "digital" && !store.get("sig", null)) { $("#sigCard").open = true; $("#sigCard").scrollIntoView({ behavior: "smooth", block: "center" }); }
 }
 $("#mode").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.v); });
 if (mode) setMode(mode);
