@@ -6,6 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Clinica Rx">
 <meta name="theme-color" content="#1f3b63">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Clinica Rx</title>
 <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <style>
@@ -54,6 +57,8 @@
   .modetitle { font-size:17px; font-weight:700; color:var(--navy); margin-bottom:10px; }
   .mode { display:flex; background:#f3f5f8; border-radius:14px; padding:4px; gap:4px; }
   .mode button { flex:1; border:0; background:none; border-radius:10px; padding:12px 6px; font-size:17px; font-weight:700; color:var(--muted); }
+  .opt { font-size:13px; color:var(--muted); font-weight:500; }
+  .doc button { font-size:15px; }
   .mode button small { display:block; font-size:13px; font-weight:500; margin-top:2px; }
   .mode button.on { background:var(--navy); color:#fff; }
   #make { flex:1; color:#fff; background:var(--green); box-shadow:0 4px 14px rgba(46,139,58,.35); }
@@ -71,7 +76,15 @@
 
 <main>
   <div class="card modecard">
-    <div class="modetitle">Prescription type</div>
+    <div class="modetitle">What are you making?</div>
+    <div class="mode doc" id="doc">
+      <button data-v="rx">💊 Prescription<small>consultation</small></button>
+      <button data-v="leave">🛏️ Leave<small>certificate</small></button>
+      <button data-v="fit">✅ Fitness<small>certificate</small></button>
+    </div>
+  </div>
+  <div class="card modecard">
+    <div class="modetitle">Physical or digital?</div>
     <div class="mode" id="mode">
       <button data-v="physical">🖨️ Physical<small>I sign &amp; stamp</small></button>
       <button data-v="digital">📱 Digital<small>with my signature</small></button>
@@ -86,6 +99,7 @@
       <div class="hint" id="sigHint"></div>
     </div>
   </details>
+  <div id="rxForm">
   <details class="card" open>
     <summary>Patient</summary>
     <div class="body">
@@ -220,6 +234,63 @@
       <input id="f_disp_other" placeholder="Referral to / other (optional)" style="margin-top:8px">
     </div>
   </details>
+  </div>
+
+  <div id="leaveForm" hidden>
+  <details class="card" open>
+    <summary>Medical certificate for leave</summary>
+    <div class="body">
+      <div class="grid2">
+        <div><label for="l_date">Date</label><input id="l_date" type="date"></div>
+        <div><label for="l_no">Certificate No.</label><input id="l_no"></div>
+      </div>
+      <label>Patient</label>
+      <div class="chips" id="l_title"></div>
+      <label for="l_name">Name</label><input id="l_name" autocomplete="off" autocapitalize="words" placeholder="Patient name">
+      <div class="grid2">
+        <div><label for="l_age">Age</label><input id="l_age" inputmode="numeric" placeholder="Years"></div>
+        <div><label for="l_place">Place</label><input id="l_place"></div>
+      </div>
+      <label for="l_addr">Residing at</label><input id="l_addr" placeholder="Address">
+      <label for="l_dx">Suffering from</label><input id="l_dx" list="dxList" autocomplete="off" placeholder="e.g. Acute viral fever">
+      <label>Absence from</label>
+      <div class="chips" id="l_what"></div>
+      <label>Number of days</label>
+      <div class="chips" id="l_dayChips"></div>
+      <input id="l_days" inputmode="numeric" placeholder="or type the number of days" style="margin-top:8px">
+      <div class="grid2">
+        <div><label for="l_start">From</label><input id="l_start" type="date"></div>
+        <div><label for="l_end">To (both days inclusive)</label><input id="l_end" type="date"></div>
+      </div>
+      <label for="l_remarks">Clinical remarks / advice</label><textarea id="l_remarks" placeholder="Optional"></textarea>
+      <label>Identification marks <span class="opt">optional</span></label>
+      <input id="l_id1" placeholder="1. e.g. Mole on left cheek">
+      <input id="l_id2" placeholder="2." style="margin-top:8px">
+    </div>
+  </details>
+  </div>
+
+  <div id="fitForm" hidden>
+  <details class="card" open>
+    <summary>Fitness to return to duty</summary>
+    <div class="body">
+      <button class="add" id="fromLeave">↺ Fill from last leave certificate</button>
+      <div class="grid2">
+        <div><label for="f_date">Date</label><input id="f_date" type="date"></div>
+        <div><label for="f_ref">Ref. Certificate No.</label><input id="f_ref" placeholder="Leave certificate no."></div>
+      </div>
+      <label>Patient</label>
+      <div class="chips" id="f_title"></div>
+      <label for="f_name">Name</label><input id="f_name" autocomplete="off" autocapitalize="words" placeholder="Patient name">
+      <label>Fit to resume</label>
+      <div class="chips" id="f_what"></div>
+      <div class="grid2">
+        <div><label for="f_fit">With effect from</label><input id="f_fit" type="date"></div>
+        <div><label for="f_place">Place</label><input id="f_place"></div>
+      </div>
+    </div>
+  </details>
+  </div>
 </main>
 
 <datalist id="medList"></datalist>
@@ -384,9 +455,9 @@ function resetForm() {
   document.querySelectorAll("main input, main textarea").forEach(i => i.value = "");
   document.querySelectorAll("main .chip.on").forEach(c => c.classList.remove("on"));
   $("#complaints").innerHTML = ""; $("#meds").innerHTML = ""; $("#bmiOut").textContent = "";
-  addComplaint(); addMed(); window.scrollTo(0, 0); visitId = null; setToday();
+  addComplaint(); addMed(); window.scrollTo(0, 0); visitId = null; setToday(); certDefaults();
 }
-$("#clear").onclick = () => { resetForm(); $("#pname").focus(); };
+$("#clear").onclick = () => { resetForm(); const n = { rx: "pname", leave: "l_name", fit: "f_name" }[docType]; $("#" + n).focus(); };
 
 // ================= PDF =================
 let letterheadBytes = null;
@@ -655,7 +726,8 @@ if (location.hash === "#setup") {
 function fileName() { return `Prescription_${val("pname").replace(/[^\w]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`; }
 
 async function make(sendIt) {
-  if (!val("pname")) { toast("Please write the patient's name"); $("#pname").focus(); return; }
+  const isRx = docType === "rx", nameId = { rx: "pname", leave: "l_name", fit: "f_name" }[docType];
+  if (!val(nameId)) { toast("Please write the patient's name"); $("#" + nameId).focus(); return; }
   if (!mode) { toast("Choose Physical or Digital at the top first"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   let sig = null;
   if (mode === "digital") {
@@ -663,14 +735,22 @@ async function make(sendIt) {
     if (!sig) { toast("Please upload your signature first"); $("#sigCard").open = true; $("#sigCard").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   }
   let bytes;
-  try { bytes = await buildPDF(sig); }
+  const cert = isRx ? null : readCert(docType);
+  try { bytes = isRx ? await buildPDF(sig) : await buildCertPDF(cert, sig); }
   catch (e) { console.error(e); toast(e.message === "letterhead" ? "Could not load the letterhead. Check internet and try again." : "Something went wrong making the PDF"); return; }
-  remember(readMeds(), val("d_dx"));
-  if (sendIt) queueRecord(collectRecord());
+  if (isRx) { remember(readMeds(), val("d_dx")); if (sendIt) queueRecord(collectRecord()); }
+  else if (sendIt) {
+    store.set("place", cert.place || store.get("place", "Noida"));
+    if (cert.type === "leave") { usedNo("leave", cert.certNo); store.set("lastLeave", { certNo: cert.certNo, name: cert.name, title: cert.title, to: cert.toYmd, what: cert.what }); remember([], cert.diagnosis); }
+    else usedNo("fit", cert.certNo);
+    const now = new Date();
+    queueRecord({ ...cert, id: `${ymd(now).replace(/-/g, "")}-${cert.type}-${cert.certNo.replace(/[^\w]+/g, "-")}`, datetime: now.toISOString(), printType: mode, patient: { name: cert.name } });
+  }
   const blob = new Blob([bytes], { type: "application/pdf" });
-  const file = new File([blob], fileName(), { type: "application/pdf" });
+  const fname = isRx ? fileName() : `${docType === "leave" ? "Leave_Certificate" : "Fitness_Certificate"}_${val(nameId).replace(/[^\w]+/g, "_")}_${ymd(new Date())}.pdf`;
+  const file = new File([blob], fname, { type: "application/pdf" });
   if (sendIt && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Prescription" }); return; }
+    try { await navigator.share({ files: [file], title: isRx ? "Prescription" : "Medical certificate" }); return; }
     catch (e) { if (e.name === "AbortError") return; }
   }
   const url = URL.createObjectURL(blob);
@@ -747,10 +827,211 @@ function setMode(m) {
 $("#mode").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.v); });
 if (mode) setMode(mode);
 
+
+// ================= Certificates =================
+const DOCTOR_REG = "DMC Reg. No. 33152   |   MCI Reg. No. 17978";
+const DOCTOR_IN_TEXT = "Dr (Major) MD Yusuf Muzaffar";
+let docType = store.get("docType", "rx");
+const CL = {
+  lTitle: chips("l_title", ["Mr.", "Ms.", "Mrs.", "Master", "Baby"]),
+  lWhat: chips("l_what", ["duty", "classes", "duty / classes"]),
+  lDays: chips("l_dayChips", ["1", "2", "3", "5", "7", "10", "14", "21", "30"]),
+  fTitle: chips("f_title", ["Mr.", "Ms.", "Mrs.", "Master", "Baby"]),
+  fWhat: chips("f_what", ["duties", "classes", "duties / classes"]),
+};
+const fromYmd = v => { if (!v) return null; const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtYmd = v => { const d = fromYmd(v); return d ? d.toLocaleDateString("en-GB") : ""; };
+const addDays = (v, n) => { const d = fromYmd(v); d.setDate(d.getDate() + n); return ymd(d); };
+
+// days + start date -> end date, and end date -> days
+function leaveFromDays() {
+  const n = parseInt(val("l_days"), 10);
+  if (n > 0 && val("l_start")) $("#l_end").value = addDays(val("l_start"), n - 1);
+  CL.lDays.set(String(n));
+}
+$("#l_dayChips").addEventListener("click", () => setTimeout(() => { const v = CL.lDays.get(); if (v) { $("#l_days").value = v; leaveFromDays(); } }));
+$("#l_days").addEventListener("input", leaveFromDays);
+$("#l_start").addEventListener("change", leaveFromDays);
+$("#l_end").addEventListener("change", () => {
+  const a = fromYmd(val("l_start")), b = fromYmd(val("l_end"));
+  if (a && b && b >= a) { $("#l_days").value = Math.round((b - a) / 864e5) + 1; CL.lDays.set(val("l_days")); }
+});
+
+// certificate numbers: ML/2026/001, FC/2026/001 (counted on this phone)
+function nextNo(kind) {
+  const y = new Date().getFullYear(), c = store.get("certCount", {}), k = kind + y;
+  return `${kind === "leave" ? "ML" : "FC"}/${y}/${String((c[k] || 0) + 1).padStart(3, "0")}`;
+}
+function usedNo(kind, no) {
+  if (no !== nextNo(kind)) return;
+  const y = new Date().getFullYear(), c = store.get("certCount", {}); c[kind + y] = (c[kind + y] || 0) + 1; store.set("certCount", c);
+}
+function certDefaults() {
+  const t = ymd(new Date()), place = store.get("place", "Noida");
+  $("#l_date").value = t; $("#l_start").value = t; $("#f_date").value = t; $("#f_fit").value = t;
+  $("#l_no").value = nextNo("leave"); $("#l_place").value = place; $("#f_place").value = place;
+}
+$("#fromLeave").onclick = () => {
+  const l = store.get("lastLeave", null);
+  if (!l) { toast("No leave certificate made on this phone yet"); return; }
+  $("#f_ref").value = l.certNo; $("#f_name").value = l.name; CL.fTitle.set(l.title);
+  if (l.to) $("#f_fit").value = addDays(l.to, 1);
+  CL.fWhat.set({ "duty": "duties", "classes": "classes", "duty / classes": "duties / classes" }[l.what] || "");
+  toast("Filled from " + l.certNo);
+};
+
+const pron = t => t === "Mr." || t === "Master" ? ["he", "his"] : t === "Ms." || t === "Mrs." ? ["she", "her"] : ["he / she", "his / her"];
+
+function readCert(kind) {
+  if (kind === "leave") return {
+    type: "leave", certNo: val("l_no"), date: fmtYmd(val("l_date")), title: CL.lTitle.get(), name: val("l_name"), age: val("l_age"),
+    address: val("l_addr"), diagnosis: val("l_dx"), what: CL.lWhat.get(), days: val("l_days"),
+    from: fmtYmd(val("l_start")), to: fmtYmd(val("l_end")), toYmd: val("l_end"), remarks: val("l_remarks"),
+    marks: [val("l_id1"), val("l_id2")], place: val("l_place"),
+  };
+  return {
+    type: "fitness", certNo: nextNo("fit"), refNo: val("f_ref"), date: fmtYmd(val("f_date")), title: CL.fTitle.get(), name: val("f_name"),
+    what: CL.fWhat.get(), fitFrom: fmtYmd(val("f_fit")), place: val("f_place"),
+  };
+}
+
+async function buildCertPDF(c, sig) {
+  await letterheadReady;
+  if (!letterheadBytes) throw new Error("letterhead");
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdf = await PDFDocument.create();
+  const src = await PDFDocument.load(letterheadBytes);
+  const PW = 595, PH = 841, HEAD = 146;
+  const head = await pdf.embedPage(src.getPage(0), { left: 0, bottom: PH - HEAD, right: PW, top: PH }); // top part only, no footer
+  const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold), ital = await pdf.embedFont(StandardFonts.HelveticaOblique);
+  const INK = rgb(0.1, 0.12, 0.16), GREY = rgb(0.4, 0.42, 0.46), LINE = rgb(0.75, 0.78, 0.82);
+  const page = pdf.addPage([PW, PH]);
+  page.drawPage(head, { x: 0, y: PH - HEAD });
+  const L = 56, R = 539, W = R - L;
+  let y = PH - HEAD - 34;
+  const txt = (s, x, yy, f = reg, size = 11, color = INK) => page.drawText(clean(s), { x, y: yy, size, font: f, color });
+  const width = (s, f, size) => f.widthOfTextAtSize(clean(s), size);
+  const center = (s, yy, f, size, color = INK) => txt(s, PW / 2 - width(s, f, size) / 2, yy, f, size, color);
+
+  // paragraph made of [text, font] pieces, wrapped and justified like the template
+  function para(pieces, size = 11.5, lh = 19) {
+    const words = [];
+    pieces.forEach(([t, f]) => clean(t).split(/(\s+)/).forEach(w => { if (w && !/^\s+$/.test(w)) words.push({ w, f }); else if (w) words.push({ space: true }); }));
+    const toks = []; let glue = false;
+    words.forEach(x => { if (x.space) { glue = false; return; } if (glue && toks.length) toks[toks.length - 1].parts.push(x); else toks.push({ parts: [x] }); glue = true; });
+    toks.forEach(t => t.width = t.parts.reduce((a, p) => a + width(p.w, p.f, size), 0));
+    const sp = width(" ", reg, size), lines = []; let cur = [], cw = 0;
+    toks.forEach(t => { if (cur.length && cw + sp + t.width > W) { lines.push(cur); cur = []; cw = 0; } cw += (cur.length ? sp : 0) + t.width; cur.push(t); });
+    if (cur.length) lines.push(cur);
+    lines.forEach((ln, i) => {
+      const natural = ln.reduce((a, t) => a + t.width, 0), gap = i < lines.length - 1 && ln.length > 1 ? (W - natural) / (ln.length - 1) : sp;
+      let x = L;
+      ln.forEach(t => { t.parts.forEach(p => { txt(p.w, x, y, p.f, size); x += width(p.w, p.f, size); }); x += gap; });
+      y -= lh;
+    });
+  }
+  const B = s => [s, bold], N = s => [s, reg];
+  const blank = "________";
+
+  function topRow(leftLabel, leftVal) {
+    txt(leftLabel, L, y, bold, 11); txt(leftVal || blank, L + width(leftLabel, bold, 11) + 5, y, reg, 11);
+    const d = c.date || blank; txt(d, R - width(d, reg, 11), y, reg, 11); txt("Date:", R - width(d, reg, 11) - 5 - width("Date:", bold, 11), y, bold, 11);
+  }
+  function title(t) {
+    const size = 13.5, w = width(t, bold, size);
+    center(t, y, bold, size); page.drawLine({ start: { x: PW / 2 - w / 2, y: y - 3 }, end: { x: PW / 2 + w / 2, y: y - 3 }, thickness: 0.9, color: INK });
+  }
+  async function signBlock(yy) {
+    const cx = R - 100;
+    if (sig) {
+      const img = sig.type === "pdf" ? (await pdf.embedPdf(sig.bytes, [0]))[0] : await pdf.embedPng(sig.bytes);
+      let h = 46, w = img.width * h / img.height; if (w > 170) { w = 170; h = img.height * w / img.width; }
+      const at = { x: cx - w / 2, y: yy + 3, width: w, height: h };
+      if (sig.type === "pdf") page.drawPage(img, at); else page.drawImage(img, at);
+    }
+    page.drawLine({ start: { x: R - 200, y: yy }, end: { x: R, y: yy }, thickness: 0.7, color: INK });
+    const cl = (s, yy2, f, size, col) => txt(s, cx - width(s, f, size) / 2, yy2, f, size, col);
+    cl(sig ? "Digitally signed" : "Signature & Official Stamp", yy - 13, bold, 10);
+    cl(DOCTOR_SIGN.join(", "), yy - 27, reg, 9.5);
+    cl(DOCTOR_REG, yy - 40, reg, 9, GREY);
+  }
+  const who = [c.title, c.name].filter(Boolean).join(" ") || blank;
+  const boxTop = y + 22;
+
+  if (c.type === "leave") {
+    topRow("Certificate No.:", c.certNo); y -= 38;
+    title("MEDICAL CERTIFICATE FOR LEAVE"); y -= 26;
+    // patient signature / thumb impression box with identification marks
+    const bh = 70;
+    page.drawRectangle({ x: L, y: y - bh, width: W, height: bh, color: rgb(0.97, 0.975, 0.985), borderColor: LINE, borderWidth: 0.8 });
+    txt("Patient Signature / Thumb Impression:", L + 10, y - 18, bold, 10);
+    page.drawLine({ start: { x: L + 10, y: y - bh + 14 }, end: { x: L + 215, y: y - bh + 14 }, thickness: 0.6, color: INK });
+    const mx = L + W / 2 + 10;
+    txt("Identification Marks:", mx, y - 18, bold, 10);
+    c.marks.forEach((m, i) => {
+      txt(`${i + 1}.`, mx, y - 36 - i * 17, reg, 10);
+      if (m) txt(m, mx + 14, y - 36 - i * 17, reg, 10); else page.drawLine({ start: { x: mx + 14, y: y - 37 - i * 17 }, end: { x: R - 12, y: y - 37 - i * 17 }, thickness: 0.6, color: INK });
+    });
+    y -= bh + 28;
+    const p1 = [N("This is to certify that I, "), B(DOCTOR_IN_TEXT), N(", have personally examined "), B(who)];
+    if (c.age) p1.push(N(", aged "), B(c.age), N(" years"));
+    if (c.address) p1.push(N(", residing at "), B(c.address));
+    p1.push(N(", whose signature / thumb impression is attested above."));
+    para(p1); y -= 10;
+    const nDays = parseInt(c.days, 10);
+    para([N("Based on my clinical examination and assessment, the patient is suffering from "), B(c.diagnosis || blank),
+      N(" and requires medical rest. A period of absence from "), B(c.what || "duty / classes"), N(" for "),
+      B(c.days ? `${c.days} (${numWords(nDays)}) day${nDays === 1 ? "" : "s"}` : blank + " days"), N(", effective from "), B(c.from || blank), N(" to "), B(c.to || blank),
+      N(" (both days inclusive), is essential for recovery and restoration of health.")]);
+    y -= 10;
+    para([B("Clinical Remarks / Advice: "), N(c.remarks || "-")]);
+    y -= 44;
+    await signBlock(y);
+    txt("Place:", L, y + 2, bold, 11); txt(c.place || blank, L + 40, y + 2, reg, 11);
+    txt("Date:", L, y - 22, bold, 11); txt(c.date || blank, L + 40, y - 22, reg, 11);
+    y -= 58;
+  } else {
+    title("CERTIFICATE OF MEDICAL FITNESS TO RETURN TO DUTY"); y -= 18;
+    center("(To be issued upon completion of rest period / recovery)", y, ital, 10, GREY); y -= 32;
+    topRow("Ref. Certificate No.:", c.refNo); y -= 36;
+    const [he, his] = pron(c.title);
+    para([N("I, "), B(DOCTOR_IN_TEXT), N(", do hereby certify that I have carefully examined "), B(who),
+      N(`, whose signature is attested below, and find that ${he} has recovered from ${his} illness and is now `),
+      B(`medically fit to resume normal ${c.what || "duties / classes"}`), N(" with effect from "), B(c.fitFrom || blank), N(".")]);
+    y -= 48;
+    await signBlock(y);
+    txt("Patient Signature:", L, y + 2, bold, 11);
+    page.drawLine({ start: { x: L + 100, y: y + 1 }, end: { x: L + 230, y: y + 1 }, thickness: 0.6, color: INK });
+    txt("Place & Date:", L, y - 22, bold, 11); txt([c.place, c.date].filter(Boolean).join(", ") || blank, L + 76, y - 22, reg, 11);
+    y -= 58;
+  }
+  page.drawRectangle({ x: L - 16, y, width: W + 32, height: boxTop - y, borderColor: INK, borderWidth: 1.2 });
+  return pdf.save();
+}
+
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+function numWords(n) {
+  if (!(n >= 0)) return "";
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? "-" + ONES[n % 10] : "");
+  return String(n);
+}
+
+function setDoc(d) {
+  docType = d; store.set("docType", d);
+  $("#doc").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === d));
+  $("#rxForm").hidden = d !== "rx"; $("#leaveForm").hidden = d !== "leave"; $("#fitForm").hidden = d !== "fit";
+  $("header small").textContent = { rx: "New consultation", leave: "Leave certificate", fit: "Fitness certificate" }[d];
+  $("#clear").textContent = d === "rx" ? "New patient" : "New certificate";
+}
+$("#doc").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setDoc(b.dataset.v); });
+
 $("#make").onclick = () => make(true);
 $("#preview").onclick = () => make(false);
 
-refreshLists(); addComplaint(); addMed(); setToday(); flushOutbox();
+refreshLists(); addComplaint(); addMed(); setToday(); certDefaults(); setDoc(docType); flushOutbox();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>
