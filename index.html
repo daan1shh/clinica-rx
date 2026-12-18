@@ -344,7 +344,7 @@ function resetForm() {
   document.querySelectorAll("main input, main textarea").forEach(i => i.value = "");
   document.querySelectorAll("main .chip.on").forEach(c => c.classList.remove("on"));
   $("#complaints").innerHTML = ""; $("#meds").innerHTML = ""; $("#bmiOut").textContent = "";
-  addComplaint(); addMed(); window.scrollTo(0, 0);
+  addComplaint(); addMed(); window.scrollTo(0, 0); visitId = null;
 }
 $("#clear").onclick = () => { resetForm(); $("#pname").focus(); };
 
@@ -533,6 +533,77 @@ async function buildPDF() {
   return pdf.save();
 }
 
+// ================= Patient records (private GitHub repo) =================
+const RECORDS_REPO = "daan1shh/clinica-rx-records";
+let visitId = null; // same consultation sent twice = same record, updated
+const pad2 = n => String(n).padStart(2, "0");
+
+function collectRecord() {
+  const now = new Date();
+  if (!visitId) visitId = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}-${val("pname").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30)}`;
+  let fuDate = "";
+  if (C.review.get()) { const d = new Date(); d.setDate(d.getDate() + REVIEW[C.review.get()]); fuDate = d.toLocaleDateString("en-GB"); }
+  const sg = {}; SIGNS.forEach(s => { if (signs[s].get()) sg[s] = signs[s].get(); });
+  return {
+    id: visitId, datetime: now.toISOString(), date: now.toLocaleDateString("en-GB"), time: now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+    patient: { name: val("pname"), age: val("page"), sex: C.sex.get(), mobile: val("pmobile"), occupation: val("poccupation"), opd: val("popd"), address: val("paddress") },
+    vitals: { bp: val("v_bp"), pulse: val("v_pulse"), spo2: val("v_spo2"), temp: val("v_temp"), rr: val("v_rr"), rbs: val("v_rbs"), weight: val("v_weight"), height: val("v_height"), bmi: bmi(), waist: val("v_waist") },
+    complaints: readComplaints().map(x => ({ complaint: x.c, since: x.d })), complaintDetails: val("c_details"),
+    history: { medical: [...C.comorb.get(), val("h_comorb_other")].filter(Boolean), allergies: val("h_allergy"), currentMeds: val("h_meds"), surgical: val("h_surg"), family: val("h_family"), habits: val("h_habits"), diet: val("h_diet") },
+    exam: { general: C.gc.get(), signs: sg, cvs: val("e_cvs"), rs: val("e_rs"), cns: val("e_cns"), pa: val("e_pa"), other: val("e_other") },
+    diagnosis: val("d_dx"), assessment: val("d_assess"),
+    investigations: [...C.lab.get(), ...C.img.get(), val("i_other")].filter(Boolean),
+    medicines: readMeds().map(m => ({ name: m.name, dose: m.dose, route: m.route, freq: FREQ[m.freq] || m.freq, timing: m.timing, duration: m.dur })),
+    medicationInstructions: val("m_instr"),
+    advice: [...C.advice.get(), val("a_text")].filter(Boolean),
+    followup: { after: C.review.get(), date: fuDate, reports: val("f_reports"), warningSigns: C.warn.get(), disposition: [C.disp.get(), val("f_disp_other")].filter(Boolean).join(" - ") },
+  };
+}
+
+// Visits wait in an outbox on the phone until GitHub confirms them, so nothing is lost offline.
+function queueRecord(rec) {
+  const box = store.get("outbox", {}); box[rec.id] = rec; store.set("outbox", box);
+  flushOutbox();
+}
+let flushing = false;
+async function flushOutbox() {
+  const key = store.get("recordsKey", "");
+  if (!key || flushing || !navigator.onLine) return;
+  flushing = true;
+  try {
+    for (const [id, rec] of Object.entries(store.get("outbox", {}))) {
+      const path = `records/${id.slice(0, 4)}/${id.slice(4, 6)}/${id}.json`;
+      const url = `https://api.github.com/repos/${RECORDS_REPO}/contents/${path}`;
+      const headers = { Authorization: "Bearer " + key, Accept: "application/vnd.github+json" };
+      const bytes = new TextEncoder().encode(JSON.stringify(rec, null, 2));
+      const content = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+      const existing = await fetch(url, { headers, cache: "no-store" });
+      const sha = existing.ok ? (await existing.json()).sha : undefined;
+      const r = await fetch(url, { method: "PUT", headers, body: JSON.stringify({ message: `Visit: ${rec.patient.name} ${rec.date}`, content, sha }) });
+      if (!r.ok) throw new Error("save " + r.status);
+      const box = store.get("outbox", {}); delete box[id]; store.set("outbox", box);
+    }
+  } catch (e) { console.warn("records not saved yet", e); }
+  finally { flushing = false; }
+}
+window.addEventListener("online", flushOutbox);
+
+// One-time setup: open the app with #setup at the end of the link
+if (location.hash === "#setup") {
+  const card = document.createElement("details"); card.className = "card"; card.open = true;
+  card.innerHTML = `<summary>Records setup</summary><div class="body">
+    <label for="rkey">Records key</label><input id="rkey" autocomplete="off" placeholder="Paste the key here">
+    <button class="add" id="rsave" style="margin-top:12px">Save key</button><div class="hint" id="rmsg"></div></div>`;
+  $("main").prepend(card);
+  $("#rsave").onclick = async () => {
+    const k = $("#rkey").value.trim();
+    const r = await fetch(`https://api.github.com/repos/${RECORDS_REPO}`, { headers: { Authorization: "Bearer " + k } }).catch(() => null);
+    if (!r || !r.ok) { $("#rmsg").textContent = "That key did not work. Check it and try again."; return; }
+    store.set("recordsKey", k); $("#rmsg").textContent = "Saved. Records will now go to GitHub.";
+    history.replaceState(null, "", location.pathname); flushOutbox();
+  };
+}
+
 function fileName() { return `Prescription_${val("pname").replace(/[^\w]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`; }
 
 async function make(sendIt) {
@@ -541,6 +612,7 @@ async function make(sendIt) {
   try { bytes = await buildPDF(); }
   catch (e) { console.error(e); toast(e.message === "letterhead" ? "Could not load the letterhead. Check internet and try again." : "Something went wrong making the PDF"); return; }
   remember(readMeds(), val("d_dx"));
+  if (sendIt) queueRecord(collectRecord());
   const blob = new Blob([bytes], { type: "application/pdf" });
   const file = new File([blob], fileName(), { type: "application/pdf" });
   if (sendIt && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -554,7 +626,7 @@ async function make(sendIt) {
 $("#make").onclick = () => make(true);
 $("#preview").onclick = () => make(false);
 
-refreshLists(); addComplaint(); addMed();
+refreshLists(); addComplaint(); addMed(); flushOutbox();
 </script>
 </body>
 </html>
