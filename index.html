@@ -70,6 +70,8 @@
   <details class="card" open>
     <summary>Patient</summary>
     <div class="body">
+      <label for="pdate">Date</label>
+      <input id="pdate" type="date">
       <label for="pname">Name</label>
       <input id="pname" autocomplete="off" autocapitalize="words" placeholder="Patient name">
       <div class="grid2">
@@ -360,11 +362,22 @@ function readComplaints() {
   return [...document.querySelectorAll("#complaints .item")].map(el => ({ c: el.querySelector(".cc").value.trim(), d: el.querySelector(".cd").value.trim() })).filter(x => x.c);
 }
 
+// Visit date: today by default, he can pick any date from the calendar
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+function setToday() { $("#pdate").value = ymd(new Date()); }
+function isToday() { return !val("pdate") || val("pdate") === ymd(new Date()); }
+function visitDate() {
+  const now = new Date();
+  if (isToday()) return now;
+  const [y, m, d] = val("pdate").split("-").map(Number);
+  return new Date(y, m - 1, d, now.getHours(), now.getMinutes());
+}
+
 function resetForm() {
   document.querySelectorAll("main input, main textarea").forEach(i => i.value = "");
   document.querySelectorAll("main .chip.on").forEach(c => c.classList.remove("on"));
   $("#complaints").innerHTML = ""; $("#meds").innerHTML = ""; $("#bmiOut").textContent = "";
-  addComplaint(); addMed(); window.scrollTo(0, 0); visitId = null;
+  addComplaint(); addMed(); window.scrollTo(0, 0); visitId = null; setToday();
 }
 $("#clear").onclick = () => { resetForm(); $("#pname").focus(); };
 
@@ -461,11 +474,11 @@ async function buildPDF(sig = null) {
   newPage();
 
   // Patient
-  const now = new Date();
+  const now = visitDate();
   const dd = d => d.toLocaleDateString("en-GB");
   heading("PATIENT PARTICULARS");
   const ageSex = [val("page") && val("page") + " yrs", C.sex.get()].filter(Boolean).join(" / ");
-  grid([["Name", val("pname")], ["Age / Sex", ageSex], ["Date", dd(now) + "  " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })]], 3);
+  grid([["Name", val("pname")], ["Age / Sex", ageSex], ["Date", dd(now) + (isToday() ? "  " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "")]], 3);
   grid([["Mobile", val("pmobile")], ["Occupation", val("poccupation")], ["OPD No.", val("popd")]], 3);
   grid([["Address", val("paddress")]], 1);
 
@@ -534,7 +547,7 @@ async function buildPDF(sig = null) {
 
   // Follow-up
   let review = "";
-  if (C.review.get()) { const d = new Date(); d.setDate(d.getDate() + REVIEW[C.review.get()]); review = `${C.review.get()} (on ${dd(d)})`; }
+  if (C.review.get()) { const d = visitDate(); d.setDate(d.getDate() + REVIEW[C.review.get()]); review = `${C.review.get()} (on ${dd(d)})`; }
   section("FOLLOW-UP, SAFETY-NETTING & DISPOSITION", [
     ["Review after", review], ["Reports to bring", val("f_reports")],
     ["Seek urgent care if", C.warn.get().join(", ")],
@@ -570,10 +583,10 @@ function collectRecord() {
   const now = new Date();
   if (!visitId) visitId = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}-${val("pname").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30)}`;
   let fuDate = "";
-  if (C.review.get()) { const d = new Date(); d.setDate(d.getDate() + REVIEW[C.review.get()]); fuDate = d.toLocaleDateString("en-GB"); }
+  if (C.review.get()) { const d = visitDate(); d.setDate(d.getDate() + REVIEW[C.review.get()]); fuDate = d.toLocaleDateString("en-GB"); }
   const sg = {}; SIGNS.forEach(s => { if (signs[s].get()) sg[s] = signs[s].get(); });
   return {
-    id: visitId, datetime: now.toISOString(), date: now.toLocaleDateString("en-GB"), time: now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+    id: visitId, datetime: visitDate().toISOString(), date: visitDate().toLocaleDateString("en-GB"), time: now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
     patient: { name: val("pname"), age: val("page"), sex: C.sex.get(), mobile: val("pmobile"), occupation: val("poccupation"), opd: val("popd"), address: val("paddress") },
     printType: mode, vitals: { bp: bp(), pulse: val("v_pulse"), spo2: val("v_spo2"), temp: val("v_temp"), rr: val("v_rr"), rbs: val("v_rbs"), weight: val("v_weight"), height: val("v_height"), bmi: bmi(), waist: val("v_waist") },
     complaints: readComplaints().map(x => ({ complaint: x.c, since: x.d })), complaintDetails: val("c_details"),
@@ -730,7 +743,7 @@ if (mode) setMode(mode);
 $("#make").onclick = () => make(true);
 $("#preview").onclick = () => make(false);
 
-refreshLists(); addComplaint(); addMed(); flushOutbox();
+refreshLists(); addComplaint(); addMed(); setToday(); flushOutbox();
 </script>
 </body>
 </html>
