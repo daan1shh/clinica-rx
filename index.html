@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clinica Rx">
+<meta name="theme-color" content="#1f3b63">
+<title>Clinica Rx</title>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+  :root { --navy:#1f3b63; --green:#2e8b3a; --light:#eaf0f7; --ink:#1c2230; --muted:#6a7383; --line:#d6dce5; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system, "Segoe UI", Roboto, sans-serif; background:#f3f5f8; color:var(--ink); font-size:18px; }
+  header { background:var(--navy); color:#fff; padding:14px 16px; position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header small { display:block; font-size:13px; opacity:.75; font-weight:400; }
+  header button { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:16px; }
+  main { max-width:680px; margin:0 auto; padding:14px 12px 150px; }
+  details.card { background:#fff; border-radius:16px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  details.card > summary { list-style:none; padding:16px; font-size:17px; font-weight:700; color:var(--navy); display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+  details.card > summary::-webkit-details-marker { display:none; }
+  details.card > summary::after { content:"+"; font-size:24px; font-weight:400; color:var(--muted); }
+  details.card[open] > summary::after { content:"–"; }
+  details.card > summary .opt { font-size:13px; font-weight:500; color:var(--muted); margin-left:8px; }
+  .body { padding:0 16px 16px; }
+  label { display:block; font-size:15px; color:var(--muted); margin:12px 0 6px; }
+  input, textarea { width:100%; font-size:18px; padding:13px; border:1.5px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); font-family:inherit; }
+  input:focus, textarea:focus { outline:none; border-color:var(--navy); }
+  textarea { min-height:64px; resize:vertical; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:0 10px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:9px 15px; font-size:16px; color:var(--ink); }
+  .chip.on { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .chip small { opacity:.7; margin-left:4px; }
+  .quick { border:0; background:var(--light); color:var(--navy); border-radius:8px; padding:4px 10px; font-size:14px; margin-left:6px; }
+  .item { border:1.5px solid #e3e8ef; border-radius:14px; padding:14px; margin:14px 0 12px; position:relative; }
+  .item .num { position:absolute; top:-11px; left:12px; background:var(--navy); color:#fff; border-radius:999px; font-size:13px; padding:2px 10px; }
+  .item .del { position:absolute; top:6px; right:6px; border:0; background:none; color:#b3402f; font-size:15px; padding:6px; }
+  .add { width:100%; padding:15px; font-size:17px; border:2px dashed var(--navy); color:var(--navy); background:var(--light); border-radius:14px; font-weight:600; }
+  .yn { display:flex; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px solid #eef1f5; }
+  .yn span { font-size:17px; }
+  .bmi { font-size:15px; color:var(--muted); margin-top:8px; }
+  .go { position:fixed; left:0; right:0; bottom:0; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, #f3f5f8 30%); }
+  .go .inner { max-width:680px; margin:0 auto; display:flex; gap:10px; }
+  .go button { padding:19px; font-size:20px; font-weight:700; border:0; border-radius:16px; }
+  #make { flex:1; color:#fff; background:var(--green); box-shadow:0 4px 14px rgba(46,139,58,.35); }
+  #preview { background:#fff; color:var(--navy); border:1.5px solid var(--line) !important; font-size:16px !important; }
+  .hint { font-size:14px; color:var(--muted); margin-top:6px; }
+  .toast { position:fixed; top:76px; left:50%; transform:translateX(-50%); background:#1c2230; color:#fff; padding:12px 18px; border-radius:12px; font-size:16px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:10; text-align:center; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Clinica Rx<small>New consultation</small></h1>
+  <button id="clear">New patient</button>
+</header>
+
+<main>
+  <details class="card" open>
+    <summary>Patient</summary>
+    <div class="body">
+      <label for="pname">Name</label>
+      <input id="pname" autocomplete="off" autocapitalize="words" placeholder="Patient name">
+      <div class="grid2">
+        <div><label for="page">Age</label><input id="page" inputmode="numeric" placeholder="Years"></div>
+        <div><label for="pmobile">Mobile</label><input id="pmobile" inputmode="tel" placeholder="Optional"></div>
+      </div>
+      <label>Sex</label>
+      <div class="chips" id="sex"></div>
+      <div class="grid2">
+        <div><label for="poccupation">Occupation</label><input id="poccupation" placeholder="Optional"></div>
+        <div><label for="popd">OPD No.</label><input id="popd" placeholder="Optional"></div>
+      </div>
+      <label for="paddress">Address</label><input id="paddress" placeholder="Optional">
+    </div>
+  </details>
+
+  <details class="card" open>
+    <summary>Vitals</summary>
+    <div class="body">
+      <div class="grid">
+        <div><label for="v_bp">BP (mmHg)</label><input id="v_bp" inputmode="numeric" placeholder="120/80"></div>
+        <div><label for="v_pulse">Pulse (/min)</label><input id="v_pulse" inputmode="numeric"></div>
+        <div><label for="v_spo2">SpO₂ (%)</label><input id="v_spo2" inputmode="numeric"></div>
+        <div><label for="v_temp">Temp (°F)</label><input id="v_temp" inputmode="decimal"></div>
+        <div><label for="v_rr">RR (/min)</label><input id="v_rr" inputmode="numeric"></div>
+        <div><label for="v_rbs">RBS (mg/dL)</label><input id="v_rbs" inputmode="numeric"></div>
+        <div><label for="v_weight">Weight (kg)</label><input id="v_weight" inputmode="decimal"></div>
+        <div><label for="v_height">Height (cm)</label><input id="v_height" inputmode="decimal"></div>
+        <div><label for="v_waist">Waist (cm)</label><input id="v_waist" inputmode="decimal"></div>
+      </div>
+      <div class="bmi" id="bmiOut"></div>
+    </div>
+  </details>
+
+  <details class="card" open>
+    <summary>Complaints</summary>
+    <div class="body">
+      <div id="complaints"></div>
+      <button class="add" id="addComplaint">+ Add complaint</button>
+      <label for="c_details">Onset / course / associated symptoms</label>
+      <textarea id="c_details" placeholder="Optional"></textarea>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>History <span class="opt">optional</span></summary>
+    <div class="body">
+      <label>Medical history</label>
+      <div class="chips" id="h_comorb"></div>
+      <input id="h_comorb_other" placeholder="Other" style="margin-top:8px">
+      <label for="h_allergy">Allergies <button class="quick" data-fill="h_allergy" data-text="No known drug allergies">None known</button></label>
+      <input id="h_allergy">
+      <label for="h_meds">Current medicines</label><input id="h_meds">
+      <label for="h_surg">Surgical / hospitalisation</label><input id="h_surg">
+      <label for="h_family">Family history</label><input id="h_family">
+      <label for="h_habits">Smoking / alcohol / tobacco</label><input id="h_habits">
+      <label for="h_diet">Diet / activity / sleep</label><input id="h_diet">
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>Examination <span class="opt">optional</span></summary>
+    <div class="body">
+      <label>General condition</label>
+      <div class="chips" id="e_gc"></div>
+      <label>Signs <button class="quick" id="allNo">All No</button></label>
+      <div id="e_signs"></div>
+      <label for="e_cvs">CVS <button class="quick" data-fill="e_cvs" data-text="S1 S2 normal, no murmur">Normal</button></label><input id="e_cvs">
+      <label for="e_rs">RS <button class="quick" data-fill="e_rs" data-text="Bilateral air entry equal, NVBS, no added sounds">Normal</button></label><input id="e_rs">
+      <label for="e_cns">CNS <button class="quick" data-fill="e_cns" data-text="Conscious, oriented, no focal deficit">Normal</button></label><input id="e_cns">
+      <label for="e_pa">P/A <button class="quick" data-fill="e_pa" data-text="Soft, non-tender, no organomegaly">Normal</button></label><input id="e_pa">
+      <label for="e_other">ENT / Skin / Musculoskeletal / Other</label><input id="e_other">
+    </div>
+  </details>
+
+  <details class="card" open>
+    <summary>Diagnosis</summary>
+    <div class="body">
+      <label for="d_dx">Provisional / final diagnosis</label>
+      <input id="d_dx" list="dxList" autocomplete="off">
+      <label for="d_assess">Comorbidities / risk factors / assessment</label>
+      <input id="d_assess" placeholder="Optional">
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>Investigations <span class="opt">optional</span></summary>
+    <div class="body">
+      <label>Laboratory</label>
+      <div class="chips" id="i_lab"></div>
+      <label>Imaging / cardiac</label>
+      <div class="chips" id="i_img"></div>
+      <label for="i_other">Other tests / specific instructions</label>
+      <input id="i_other">
+    </div>
+  </details>
+
+  <details class="card" open>
+    <summary>Medicines</summary>
+    <div class="body">
+      <div id="meds"></div>
+      <button class="add" id="addMed">+ Add medicine</button>
+      <div class="hint">Medicines are remembered on this phone. Start typing a name you've used before and its dose fills in by itself.</div>
+      <label for="m_instr">Medication instructions</label>
+      <textarea id="m_instr" placeholder="Optional: tapering, precautions, monitoring"></textarea>
+    </div>
+  </details>
+
+  <details class="card" open>
+    <summary>Advice</summary>
+    <div class="body">
+      <div class="chips" id="a_chips"></div>
+      <textarea id="a_text" style="margin-top:10px" placeholder="Anything else (optional)"></textarea>
+    </div>
+  </details>
+
+  <details class="card" open>
+    <summary>Follow-up</summary>
+    <div class="body">
+      <label>Review after</label>
+      <div class="chips" id="f_review"></div>
+      <label for="f_reports">Reports to bring</label><input id="f_reports" placeholder="Optional">
+      <label>Come back earlier / seek urgent care if</label>
+      <div class="chips" id="f_warn"></div>
+      <label>Disposition</label>
+      <div class="chips" id="f_disp"></div>
+      <input id="f_disp_other" placeholder="Referral to / other (optional)" style="margin-top:8px">
+    </div>
+  </details>
+</main>
+
+<datalist id="medList"></datalist>
+<datalist id="dxList"></datalist>
+<div class="go"><div class="inner">
+  <button id="preview">Preview</button>
+  <button id="make">Make PDF &amp; Send</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= Settings =================
+const DOCTOR_SIGN = ["Dr (Major) MD Yusuf Muzaffar", "MD Physician"];
+const COMORB = ["Diabetes", "Hypertension", "CAD", "Stroke", "Asthma/COPD", "Thyroid", "Renal", "Liver", "TB"];
+const SIGNS = ["Pallor", "Icterus", "Cyanosis", "Clubbing", "Lymphadenopathy", "Oedema", "Dehydration"];
+const LAB = ["CBC", "ESR", "CRP", "FBS/PPBS", "HbA1c", "KFT", "Electrolytes", "LFT", "Lipid profile", "TFT", "Urine R/M", "Culture"];
+const IMG = ["ECG", "X-ray chest", "USG abdomen", "CT", "MRI", "Echo"];
+const ROUTE = ["Oral", "Inj IV", "Inj IM", "SC", "Topical", "Inhaled", "Drops"];
+const FREQ = { "OD": "OD (1-0-0)", "BD": "BD (1-0-1)", "TDS": "TDS (1-1-1)", "QID": "QID (1-1-1-1)", "HS": "HS (at bedtime)", "SOS": "SOS (if needed)", "Stat": "Stat (once now)" };
+const TIMING = ["After food", "Before food", "Empty stomach"];
+const DURATION = ["3 days", "5 days", "7 days", "10 days", "14 days", "1 month", "3 months", "Continue"];
+const ADVICE = ["Plenty of oral fluids", "Rest", "Light, easily digestible diet", "Low salt diet", "Low sugar diet", "Avoid oily / spicy food", "Steam inhalation", "Warm saline gargles", "Regular exercise / walk", "Stop smoking", "Avoid alcohol", "Monitor BP at home", "Monitor sugar at home"];
+const REVIEW = { "3 days": 3, "5 days": 5, "1 week": 7, "2 weeks": 14, "1 month": 30, "3 months": 90 };
+const WARN = ["Fever not settling", "Breathlessness", "Chest pain", "Persistent vomiting", "Bleeding", "Drowsiness / confusion", "No improvement"];
+const DISP = ["Home", "Observation", "Referral", "Admission advised"];
+// ============================================
+
+const $ = s => document.querySelector(s);
+const val = id => document.getElementById(id).value.trim();
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2400); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Chip group. multi=false means tap again to unselect.
+function chips(el, options, multi = false, labels = {}) {
+  if (typeof el === "string") el = document.getElementById(el);
+  el.innerHTML = options.map(o => `<button class="chip" data-v="${esc(o)}">${labels[o] || esc(o)}</button>`).join("");
+  el.addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    const on = !b.classList.contains("on");
+    if (!multi) el.querySelectorAll(".chip").forEach(c => c.classList.remove("on"));
+    b.classList.toggle("on", on);
+  });
+  return {
+    get: () => { const v = [...el.querySelectorAll(".chip.on")].map(c => c.dataset.v); return multi ? v : (v[0] || ""); },
+    set: v => el.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", Array.isArray(v) ? v.includes(c.dataset.v) : c.dataset.v === v)),
+  };
+}
+
+const C = {
+  sex: chips("sex", ["Male", "Female", "Other"]),
+  comorb: chips("h_comorb", COMORB, true),
+  gc: chips("e_gc", ["Good", "Fair", "Ill-looking", "Toxic"]),
+  lab: chips("i_lab", LAB, true),
+  img: chips("i_img", IMG, true),
+  advice: chips("a_chips", ADVICE, true),
+  review: chips("f_review", Object.keys(REVIEW)),
+  warn: chips("f_warn", WARN, true),
+  disp: chips("f_disp", DISP),
+};
+
+// Yes / No signs
+const signs = {};
+SIGNS.forEach(s => {
+  const row = document.createElement("div"); row.className = "yn";
+  row.innerHTML = `<span>${s}</span><div class="chips"></div>`;
+  signs[s] = chips(row.querySelector(".chips"), ["Yes", "No"]);
+  $("#e_signs").append(row);
+});
+$("#allNo").onclick = () => Object.values(signs).forEach(c => c.set("No"));
+
+// "Normal" quick-fill buttons
+document.querySelectorAll(".quick[data-fill]").forEach(b => b.onclick = e => { e.preventDefault(); document.getElementById(b.dataset.fill).value = b.dataset.text; });
+
+// BMI
+function bmi() {
+  const w = parseFloat(val("v_weight")), h = parseFloat(val("v_height")) / 100;
+  return w > 0 && h > 0.5 ? (w / (h * h)).toFixed(1) : "";
+}
+["v_weight", "v_height"].forEach(id => document.getElementById(id).addEventListener("input", () => { const b = bmi(); $("#bmiOut").textContent = b ? `BMI ${b} kg/m²` : ""; }));
+
+// Complaints
+function addComplaint() {
+  const el = document.createElement("div"); el.className = "item";
+  el.innerHTML = `<span class="num"></span><button class="del">✕ Remove</button>
+    <label>Complaint</label><input class="cc" autocomplete="off" placeholder="e.g. Fever">
+    <label>Since</label><input class="cd" placeholder="e.g. 3 days">`;
+  el.querySelector(".del").onclick = () => { el.remove(); renumber("#complaints", "Complaint"); };
+  $("#complaints").append(el); renumber("#complaints", "Complaint");
+  return el;
+}
+$("#addComplaint").onclick = () => addComplaint().querySelector(".cc").focus();
+
+// Medicines
+function refreshLists() {
+  $("#medList").innerHTML = store.get("meds", []).map(m => `<option value="${esc(m.name)}">`).join("");
+  $("#dxList").innerHTML = store.get("dx", []).map(d => `<option value="${esc(d)}">`).join("");
+}
+function remember(meds, dx) {
+  let all = store.get("meds", []);
+  meds.forEach(m => { all = all.filter(x => x.name.toLowerCase() !== m.name.toLowerCase()); all.unshift(m); });
+  store.set("meds", all.slice(0, 400));
+  if (dx) store.set("dx", [dx, ...store.get("dx", []).filter(d => d.toLowerCase() !== dx.toLowerCase())].slice(0, 200));
+  refreshLists();
+}
+function addMed() {
+  const el = document.createElement("div"); el.className = "item med";
+  el.innerHTML = `<span class="num"></span><button class="del">✕ Remove</button>
+    <label>Medicine &amp; strength</label><input class="mname" list="medList" autocomplete="off" placeholder="e.g. Tab Paracetamol 650 mg">
+    <label>Dose</label><input class="mdose" placeholder="e.g. 1 tab / 10 ml">
+    <label>How often</label><div class="chips mfreq"></div>
+    <label>When</label><div class="chips mtiming"></div>
+    <label>For how long</label><div class="chips mdur"></div>
+    <label>Route</label><div class="chips mroute"></div>`;
+  const labels = {}; Object.entries(FREQ).forEach(([k, v]) => labels[k] = k + (v.includes("(") ? `<small>${v.split("(")[1].replace(")", "")}</small>` : ""));
+  el._c = {
+    freq: chips(el.querySelector(".mfreq"), Object.keys(FREQ), false, labels),
+    timing: chips(el.querySelector(".mtiming"), TIMING),
+    dur: chips(el.querySelector(".mdur"), DURATION),
+    route: chips(el.querySelector(".mroute"), ROUTE),
+  };
+  el._c.route.set("Oral");
+  const name = el.querySelector(".mname");
+  name.addEventListener("change", () => {
+    const hit = store.get("meds", []).find(x => x.name.toLowerCase() === name.value.trim().toLowerCase());
+    if (!hit) return;
+    el.querySelector(".mdose").value = hit.dose || "";
+    ["freq", "timing", "dur", "route"].forEach(k => el._c[k].set(hit[k] || ""));
+  });
+  el.querySelector(".del").onclick = () => { el.remove(); renumber("#meds", "Medicine"); };
+  $("#meds").append(el); renumber("#meds", "Medicine");
+  return el;
+}
+$("#addMed").onclick = () => addMed().querySelector(".mname").focus();
+function renumber(sel, word) { document.querySelectorAll(sel + " .num").forEach((n, i) => n.textContent = word + " " + (i + 1)); }
+
+function readMeds() {
+  return [...document.querySelectorAll(".med")].map(el => ({
+    name: el.querySelector(".mname").value.trim(), dose: el.querySelector(".mdose").value.trim(),
+    freq: el._c.freq.get(), timing: el._c.timing.get(), dur: el._c.dur.get(), route: el._c.route.get(),
+  })).filter(m => m.name);
+}
+function readComplaints() {
+  return [...document.querySelectorAll("#complaints .item")].map(el => ({ c: el.querySelector(".cc").value.trim(), d: el.querySelector(".cd").value.trim() })).filter(x => x.c);
+}
+
+function resetForm() {
+  document.querySelectorAll("main input, main textarea").forEach(i => i.value = "");
+  document.querySelectorAll("main .chip.on").forEach(c => c.classList.remove("on"));
+  $("#complaints").innerHTML = ""; $("#meds").innerHTML = ""; $("#bmiOut").textContent = "";
+  addComplaint(); addMed(); window.scrollTo(0, 0);
+}
+$("#clear").onclick = () => { resetForm(); $("#pname").focus(); };
+
+// ================= PDF =================
+let letterheadBytes = null;
+const letterheadReady = fetch("letterhead.pdf").then(r => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then(b => letterheadBytes = b).catch(() => null);
+
+// Standard PDF fonts only cover Western characters
+const clean = s => String(s ?? "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2082/g, "2").replace(/\u00B2/g, "2").replace(/[^\x20-\x7E\xA0-\xFF\n]/g, "");
+
+async function buildPDF() {
+  await letterheadReady;
+  if (!letterheadBytes) throw new Error("letterhead");
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdf = await PDFDocument.create();
+  const src = await PDFDocument.load(letterheadBytes);
+  const [bg] = await pdf.embedPages([src.getPage(0)]);
+  const reg = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const NAVY = rgb(0.12, 0.23, 0.39), INK = rgb(0.08, 0.08, 0.1), GREY = rgb(0.36, 0.38, 0.42), GRID = rgb(0.68, 0.72, 0.78);
+  const PW = 595, PH = 841, TOP = PH - 152, BOTTOM = PH - 680, L = 38, R = 557, W = R - L;
+  const SIZE = 8.6, LH = 10.8, PAD = 4;
+  let page, y;
+  const newPage = () => { page = pdf.addPage([PW, PH]); page.drawPage(bg, { x: 0, y: 0, width: PW, height: PH }); y = TOP; };
+  const need = h => { if (y - h < BOTTOM) newPage(); };
+  const txt = (s, x, yy, f = reg, size = SIZE, color = INK) => page.drawText(clean(s), { x, y: yy, size, font: f, color });
+
+  function wrap(text, f, size, firstW, restW) {
+    const out = [];
+    for (const para of clean(text).split("\n")) {
+      let line = "";
+      const max = () => out.length === 0 ? firstW : restW;
+      for (const w of para.split(/\s+/).filter(Boolean)) {
+        const t = line ? line + " " + w : w;
+        if (f.widthOfTextAtSize(t, size) <= max()) { line = t; continue; }
+        if (line) { out.push(line); line = ""; }
+        let rest = w;
+        while (f.widthOfTextAtSize(rest, size) > max()) {
+          let i = rest.length; while (i > 1 && f.widthOfTextAtSize(rest.slice(0, i), size) > max()) i--;
+          out.push(rest.slice(0, i)); rest = rest.slice(i);
+        }
+        line = rest;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+
+  // label drawn grey, "SpO2" with a real subscript
+  function drawLabel(label, x, yy) {
+    if (label === "SpO2") {
+      txt("SpO", x, yy, reg, SIZE, GREY);
+      const w = reg.widthOfTextAtSize("SpO", SIZE);
+      txt("2", x + w, yy - 2, reg, SIZE * 0.7, GREY);
+      txt(":", x + w + reg.widthOfTextAtSize("2", SIZE * 0.7), yy, reg, SIZE, GREY);
+      return;
+    }
+    txt(label + ":", x, yy, reg, SIZE, GREY);
+  }
+
+  // one row of boxed cells: [{label, value, w}]
+  function row(cells, opts = {}) {
+    const laid = cells.map(c => {
+      const cw = c.w * W;
+      const lw = c.label ? reg.widthOfTextAtSize(c.label + ": ", SIZE) : 0;
+      const f = opts.header || c.label || c.bold ? bold : reg;
+      return { ...c, cw, lw, f, lines: wrap(c.value || "", f, SIZE, cw - 2 * PAD - lw, cw - 2 * PAD) };
+    });
+    const h = Math.max(...laid.map(c => c.lines.length)) * LH + 2 * PAD;
+    if (y - h < BOTTOM) { newPage(); if (opts.onBreak) opts.onBreak(); }
+    let x = L;
+    for (const c of laid) {
+      if (opts.header) page.drawRectangle({ x, y: y - h, width: c.cw, height: h, color: rgb(0.93, 0.95, 0.98) });
+      page.drawRectangle({ x, y: y - h, width: c.cw, height: h, borderColor: GRID, borderWidth: 0.6 });
+      const ty = y - PAD - SIZE + 1;
+      if (c.label) drawLabel(c.label, x + PAD, ty);
+      c.lines.forEach((ln, i) => txt(ln, x + PAD + (i === 0 ? c.lw : 0), ty - i * LH, c.f, SIZE, opts.header ? NAVY : INK));
+      x += c.cw;
+    }
+    y -= h;
+  }
+  // fields: [[label, value]], only filled ones printed, perRow across
+  function grid(fields, perRow) {
+    const f = fields.filter(([, v]) => v);
+    for (let i = 0; i < f.length; i += perRow) {
+      const chunk = f.slice(i, i + perRow);
+      row(chunk.map(([label, value]) => ({ label, value, w: 1 / chunk.length })));
+    }
+    return f.length;
+  }
+  function heading(t) { need(36); y -= 13; txt(t, L + 2, y, bold, 9.6, NAVY); y -= 5; }
+  function section(title, fields, perRow) { if (fields.some(([, v]) => v)) { heading(title); grid(fields, perRow); } }
+
+  newPage();
+
+  // Patient
+  const now = new Date();
+  const dd = d => d.toLocaleDateString("en-GB");
+  heading("PATIENT PARTICULARS");
+  const ageSex = [val("page") && val("page") + " yrs", C.sex.get()].filter(Boolean).join(" / ");
+  grid([["Name", val("pname")], ["Age / Sex", ageSex], ["Date", dd(now) + "  " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })]], 3);
+  grid([["Mobile", val("pmobile")], ["Occupation", val("poccupation")], ["OPD No.", val("popd")]], 3);
+  grid([["Address", val("paddress")]], 1);
+
+  // Vitals
+  const b = bmi();
+  const unit = (v, u) => v ? v + " " + u : "";
+  section("VITAL PARAMETERS & ANTHROPOMETRY", [
+    ["BP", unit(val("v_bp"), "mmHg")], ["Pulse", unit(val("v_pulse"), "/min")], ["SpO2", unit(val("v_spo2"), "%")],
+    ["Temp", unit(val("v_temp"), "°F")], ["RR", unit(val("v_rr"), "/min")], ["RBS", unit(val("v_rbs"), "mg/dL")],
+    ["Weight", unit(val("v_weight"), "kg")], ["Height", unit(val("v_height"), "cm")], ["BMI", unit(b, "kg/m2")], ["Waist", unit(val("v_waist"), "cm")],
+  ], 5);
+
+  // Complaints
+  const cc = readComplaints();
+  if (cc.length || val("c_details")) {
+    heading("CHIEF COMPLAINTS & HISTORY OF PRESENT ILLNESS");
+    if (cc.length) {
+      const hdr = () => row([{ value: "Complaint / symptom", w: .6 }, { value: "Duration / onset", w: .4 }], { header: true });
+      hdr(); cc.forEach(x => row([{ value: x.c, w: .6 }, { value: x.d, w: .4 }], { onBreak: hdr }));
+    }
+    grid([["Details", val("c_details")]], 1);
+  }
+
+  // History
+  const comorb = [...C.comorb.get(), val("h_comorb_other")].filter(Boolean).join(", ");
+  section("PAST, PERSONAL, FAMILY & TREATMENT HISTORY", [
+    ["Medical history", comorb], ["Allergies", val("h_allergy")], ["Current medicines", val("h_meds")],
+    ["Surgical / hospitalisation", val("h_surg")], ["Family history", val("h_family")],
+    ["Smoking / alcohol / tobacco", val("h_habits")], ["Diet / activity / sleep", val("h_diet")],
+  ], 2);
+
+  // Examination
+  const yes = SIGNS.filter(s => signs[s].get() === "Yes"), no = SIGNS.filter(s => signs[s].get() === "No");
+  const signTxt = [yes.length && "Present: " + yes.join(", "), no.length && "No " + no.join(", ").toLowerCase()].filter(Boolean).join(". ");
+  section("GENERAL & SYSTEMIC EXAMINATION", [
+    ["General condition", C.gc.get()], ["Signs", signTxt], ["CVS", val("e_cvs")], ["RS", val("e_rs")],
+    ["CNS", val("e_cns")], ["P/A", val("e_pa")], ["Other", val("e_other")],
+  ], 2);
+
+  // Diagnosis
+  section("ASSESSMENT / DIAGNOSIS", [["Diagnosis", val("d_dx")], ["Assessment", val("d_assess")]], 1);
+
+  // Investigations
+  section("INVESTIGATIONS ADVISED", [
+    ["Laboratory", C.lab.get().join(", ")], ["Imaging / cardiac", C.img.get().join(", ")], ["Other / instructions", val("i_other")],
+  ], 1);
+
+  // Treatment
+  const meds = readMeds();
+  if (meds.length || val("m_instr")) {
+    heading("TREATMENT / PRESCRIPTION");
+    if (meds.length) {
+      const widths = [.05, .35, .12, .1, .24, .14];
+      const hdr = () => row(["No.", "Medicine, strength & form", "Dose", "Route", "Frequency / timing", "Duration"].map((v, i) => ({ value: v, w: widths[i] })), { header: true });
+      hdr();
+      meds.forEach((m, i) => {
+        const freq = [FREQ[m.freq] || m.freq, m.timing].filter(Boolean).join(", ");
+        row([String(i + 1), m.name, m.dose, m.route, freq, m.dur].map((v, j) => ({ value: v, w: widths[j], bold: j === 1 })), { onBreak: hdr });
+      });
+    }
+    grid([["Instructions", val("m_instr")]], 1);
+  }
+
+  // Advice
+  section("ADVICE & COUNSELLING", [["Advice", [...C.advice.get(), val("a_text")].filter(Boolean).join(". ")]], 1);
+
+  // Follow-up
+  let review = "";
+  if (C.review.get()) { const d = new Date(); d.setDate(d.getDate() + REVIEW[C.review.get()]); review = `${C.review.get()} (on ${dd(d)})`; }
+  section("FOLLOW-UP, SAFETY-NETTING & DISPOSITION", [
+    ["Review after", review], ["Reports to bring", val("f_reports")],
+    ["Seek urgent care if", C.warn.get().join(", ")],
+    ["Disposition", [C.disp.get(), val("f_disp_other")].filter(Boolean).join(" - ")],
+  ], 1);
+
+  // Signature
+  need(52); y -= 40;
+  page.drawLine({ start: { x: R - 170, y }, end: { x: R, y }, thickness: 0.6, color: GREY });
+  txt(DOCTOR_SIGN[0], R - 170, y - 11, bold, 9);
+  txt(DOCTOR_SIGN[1] + "   |   Signature / Stamp", R - 170, y - 22, reg, 8, GREY);
+
+  // page numbers when more than one page
+  const pages = pdf.getPages();
+  if (pages.length > 1) pages.forEach((p, i) => p.drawText(`Page ${i + 1} of ${pages.length}`, { x: R - 50, y: BOTTOM - 6, size: 7, font: reg, color: GREY }));
+  return pdf.save();
+}
+
+function fileName() { return `Prescription_${val("pname").replace(/[^\w]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`; }
+
+async function make(sendIt) {
+  if (!val("pname")) { toast("Please write the patient's name"); $("#pname").focus(); return; }
+  let bytes;
+  try { bytes = await buildPDF(); }
+  catch (e) { console.error(e); toast(e.message === "letterhead" ? "Could not load the letterhead. Check internet and try again." : "Something went wrong making the PDF"); return; }
+  remember(readMeds(), val("d_dx"));
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  const file = new File([blob], fileName(), { type: "application/pdf" });
+  if (sendIt && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "Prescription" }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  if (sendIt) { const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); toast("PDF saved"); }
+  else window.open(url, "_blank");
+}
+$("#make").onclick = () => make(true);
+$("#preview").onclick = () => make(false);
+
+refreshLists(); addComplaint(); addMed();
+</script>
+</body>
+</html>
