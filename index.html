@@ -16,7 +16,7 @@
   header h1 { margin:0; font-size:19px; font-weight:600; }
   header small { display:block; font-size:13px; opacity:.75; font-weight:400; }
   header button { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:16px; }
-  main { max-width:680px; margin:0 auto; padding:14px 12px 150px; }
+  main { max-width:680px; margin:0 auto; padding:14px 12px 220px; }
   details.card { background:#fff; border-radius:16px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   details.card > summary { list-style:none; padding:16px; font-size:17px; font-weight:700; color:var(--navy); display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
   details.card > summary::-webkit-details-marker { display:none; }
@@ -45,6 +45,12 @@
   .go { position:fixed; left:0; right:0; bottom:0; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, #f3f5f8 30%); }
   .go .inner { max-width:680px; margin:0 auto; display:flex; gap:10px; }
   .go button { padding:19px; font-size:20px; font-weight:700; border:0; border-radius:16px; }
+  .bpbox { grid-column:span 2; }
+  .bp { display:flex; align-items:center; gap:8px; }
+  .bp span { font-size:26px; color:var(--muted); }
+  .mode { max-width:680px; margin:0 auto 10px; display:flex; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:4px; gap:4px; }
+  .mode button { flex:1; border:0; background:none; border-radius:10px; padding:11px 6px; font-size:16px; font-weight:600; color:var(--muted); }
+  .mode button.on { background:var(--navy); color:#fff; }
   #make { flex:1; color:#fff; background:var(--green); box-shadow:0 4px 14px rgba(46,139,58,.35); }
   #preview { background:#fff; color:var(--navy); border:1.5px solid var(--line) !important; font-size:16px !important; }
   .hint { font-size:14px; color:var(--muted); margin-top:6px; }
@@ -82,7 +88,7 @@
     <summary>Vitals</summary>
     <div class="body">
       <div class="grid">
-        <div><label for="v_bp">BP (mmHg)</label><input id="v_bp" inputmode="numeric" placeholder="120/80"></div>
+        <div class="bpbox"><label for="v_sys">BP (mmHg)</label><div class="bp"><input id="v_sys" inputmode="numeric" placeholder="120"><span>/</span><input id="v_dia" inputmode="numeric" placeholder="80"></div></div>
         <div><label for="v_pulse">Pulse (/min)</label><input id="v_pulse" inputmode="numeric"></div>
         <div><label for="v_spo2">SpO₂ (%)</label><input id="v_spo2" inputmode="numeric"></div>
         <div><label for="v_temp">Temp (°F)</label><input id="v_temp" inputmode="decimal"></div>
@@ -195,7 +201,10 @@
 
 <datalist id="medList"></datalist>
 <datalist id="dxList"></datalist>
-<div class="go"><div class="inner">
+<div class="go"><div class="mode" id="mode">
+  <button data-v="physical">🖨️ Physical (I sign &amp; stamp)</button>
+  <button data-v="digital">📱 Digital (with signature)</button>
+</div><div class="inner">
   <button id="preview">Preview</button>
   <button id="make">Make PDF &amp; Send</button>
 </div></div>
@@ -355,7 +364,7 @@ const letterheadReady = fetch("letterhead.pdf").then(r => { if (!r.ok) throw new
 // Standard PDF fonts only cover Western characters
 const clean = s => String(s ?? "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2082/g, "2").replace(/\u00B2/g, "2").replace(/[^\x20-\x7E\xA0-\xFF\n]/g, "");
 
-async function buildPDF() {
+async function buildPDF(sig = null) {
   await letterheadReady;
   if (!letterheadBytes) throw new Error("letterhead");
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
@@ -453,7 +462,7 @@ async function buildPDF() {
   const b = bmi();
   const unit = (v, u) => v ? v + " " + u : "";
   section("VITAL PARAMETERS & ANTHROPOMETRY", [
-    ["BP", unit(val("v_bp"), "mmHg")], ["Pulse", unit(val("v_pulse"), "/min")], ["SpO2", unit(val("v_spo2"), "%")],
+    ["BP", unit(bp(), "mmHg")], ["Pulse", unit(val("v_pulse"), "/min")], ["SpO2", unit(val("v_spo2"), "%")],
     ["Temp", unit(val("v_temp"), "°F")], ["RR", unit(val("v_rr"), "/min")], ["RBS", unit(val("v_rbs"), "mg/dL")],
     ["Weight", unit(val("v_weight"), "kg")], ["Height", unit(val("v_height"), "cm")], ["BMI", unit(b, "kg/m2")], ["Waist", unit(val("v_waist"), "cm")],
   ], 5);
@@ -522,10 +531,16 @@ async function buildPDF() {
   ], 1);
 
   // Signature
-  need(52); y -= 40;
+  // Physical: blank space to sign and stamp by hand. Digital: his signature image.
+  need(70); y -= 52;
+  if (sig) {
+    const img = await pdf.embedPng(sig);
+    const h = 44, w = Math.min(160, img.width * h / img.height);
+    page.drawImage(img, { x: R - 170 + (170 - w) / 2, y: y + 2, width: w, height: h });
+  }
   page.drawLine({ start: { x: R - 170, y }, end: { x: R, y }, thickness: 0.6, color: GREY });
   txt(DOCTOR_SIGN[0], R - 170, y - 11, bold, 9);
-  txt(DOCTOR_SIGN[1] + "   |   Signature / Stamp", R - 170, y - 22, reg, 8, GREY);
+  txt(DOCTOR_SIGN[1] + (sig ? "   |   Digitally signed" : "   |   Signature / Stamp"), R - 170, y - 22, reg, 8, GREY);
 
   // page numbers when more than one page
   const pages = pdf.getPages();
@@ -547,7 +562,7 @@ function collectRecord() {
   return {
     id: visitId, datetime: now.toISOString(), date: now.toLocaleDateString("en-GB"), time: now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
     patient: { name: val("pname"), age: val("page"), sex: C.sex.get(), mobile: val("pmobile"), occupation: val("poccupation"), opd: val("popd"), address: val("paddress") },
-    vitals: { bp: val("v_bp"), pulse: val("v_pulse"), spo2: val("v_spo2"), temp: val("v_temp"), rr: val("v_rr"), rbs: val("v_rbs"), weight: val("v_weight"), height: val("v_height"), bmi: bmi(), waist: val("v_waist") },
+    printType: mode, vitals: { bp: bp(), pulse: val("v_pulse"), spo2: val("v_spo2"), temp: val("v_temp"), rr: val("v_rr"), rbs: val("v_rbs"), weight: val("v_weight"), height: val("v_height"), bmi: bmi(), waist: val("v_waist") },
     complaints: readComplaints().map(x => ({ complaint: x.c, since: x.d })), complaintDetails: val("c_details"),
     history: { medical: [...C.comorb.get(), val("h_comorb_other")].filter(Boolean), allergies: val("h_allergy"), currentMeds: val("h_meds"), surgical: val("h_surg"), family: val("h_family"), habits: val("h_habits"), diet: val("h_diet") },
     exam: { general: C.gc.get(), signs: sg, cvs: val("e_cvs"), rs: val("e_rs"), cns: val("e_cns"), pa: val("e_pa"), other: val("e_other") },
@@ -600,7 +615,7 @@ if (location.hash === "#setup") {
     const r = await fetch(`https://api.github.com/repos/${RECORDS_REPO}`, { headers: { Authorization: "Bearer " + k } }).catch(() => null);
     if (!r || !r.ok) { $("#rmsg").textContent = "That key did not work. Check it and try again."; return; }
     store.set("recordsKey", k); $("#rmsg").textContent = "Saved. Records will now go to GitHub.";
-    history.replaceState(null, "", location.pathname); flushOutbox();
+    history.replaceState(null, "", location.pathname); flushOutbox(); getSignature();
   };
 }
 
@@ -608,8 +623,14 @@ function fileName() { return `Prescription_${val("pname").replace(/[^\w]+/g, "_"
 
 async function make(sendIt) {
   if (!val("pname")) { toast("Please write the patient's name"); $("#pname").focus(); return; }
+  if (!mode) { toast("Choose Physical or Digital first"); return; }
+  let sig = null;
+  if (mode === "digital") {
+    sig = await getSignature();
+    if (!sig) { toast("Signature not set up on this phone yet. Choose Physical, or ask Daanish to finish setup."); return; }
+  }
   let bytes;
-  try { bytes = await buildPDF(); }
+  try { bytes = await buildPDF(sig); }
   catch (e) { console.error(e); toast(e.message === "letterhead" ? "Could not load the letterhead. Check internet and try again." : "Something went wrong making the PDF"); return; }
   remember(readMeds(), val("d_dx"));
   if (sendIt) queueRecord(collectRecord());
@@ -623,6 +644,34 @@ async function make(sendIt) {
   if (sendIt) { const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); toast("PDF saved"); }
   else window.open(url, "_blank");
 }
+// Signature lives in the private records repo, never in this public app. Cached on the phone after first fetch.
+async function getSignature() {
+  const cached = store.get("signature", "");
+  if (cached) return Uint8Array.from(atob(cached), c => c.charCodeAt(0));
+  const key = store.get("recordsKey", "");
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${RECORDS_REPO}/contents/signature.png`, { headers: { Authorization: "Bearer " + key, Accept: "application/vnd.github.raw" }, cache: "no-store" });
+    if (!r.ok) return null;
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    store.set("signature", btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")));
+    return bytes;
+  } catch { return null; }
+}
+
+function bp() { const s = val("v_sys"), d = val("v_dia"); return s && d ? `${s}/${d}` : s || d; }
+// jump to the second BP box after 3 digits
+$("#v_sys").addEventListener("input", e => { if (e.target.value.length >= 3) $("#v_dia").focus(); });
+
+let mode = store.get("printType", "");
+function setMode(m) {
+  mode = m; store.set("printType", m);
+  $("#mode").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === m));
+  $("#make").textContent = m === "physical" ? "Make PDF to Print" : "Make PDF & Send";
+}
+$("#mode").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.v); });
+if (mode) setMode(mode);
+
 $("#make").onclick = () => make(true);
 $("#preview").onclick = () => make(false);
 
