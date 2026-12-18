@@ -16,7 +16,7 @@
   header h1 { margin:0; font-size:19px; font-weight:600; }
   header small { display:block; font-size:13px; opacity:.75; font-weight:400; }
   header button { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:16px; }
-  main { max-width:680px; margin:0 auto; padding:14px 12px 220px; }
+  main { max-width:680px; margin:0 auto; padding:14px 12px 150px; }
   details.card { background:#fff; border-radius:16px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   details.card > summary { list-style:none; padding:16px; font-size:17px; font-weight:700; color:var(--navy); display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
   details.card > summary::-webkit-details-marker { display:none; }
@@ -50,8 +50,11 @@
   .bp span { font-size:26px; color:var(--muted); }
   #sigPrev img { display:block; max-width:260px; max-height:110px; margin:4px auto 12px; }
   .sigfile { text-align:center; color:var(--green); font-weight:600; margin:4px 0 12px; }
-  .mode { max-width:680px; margin:0 auto 10px; display:flex; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:4px; gap:4px; }
-  .mode button { flex:1; border:0; background:none; border-radius:10px; padding:11px 6px; font-size:16px; font-weight:600; color:var(--muted); }
+  .modecard { background:#fff; border-radius:16px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); padding:14px 16px 16px; }
+  .modetitle { font-size:17px; font-weight:700; color:var(--navy); margin-bottom:10px; }
+  .mode { display:flex; background:#f3f5f8; border-radius:14px; padding:4px; gap:4px; }
+  .mode button { flex:1; border:0; background:none; border-radius:10px; padding:12px 6px; font-size:17px; font-weight:700; color:var(--muted); }
+  .mode button small { display:block; font-size:13px; font-weight:500; margin-top:2px; }
   .mode button.on { background:var(--navy); color:#fff; }
   #make { flex:1; color:#fff; background:var(--green); box-shadow:0 4px 14px rgba(46,139,58,.35); }
   #preview { background:#fff; color:var(--navy); border:1.5px solid var(--line) !important; font-size:16px !important; }
@@ -67,6 +70,22 @@
 </header>
 
 <main>
+  <div class="card modecard">
+    <div class="modetitle">Prescription type</div>
+    <div class="mode" id="mode">
+      <button data-v="physical">🖨️ Physical<small>I sign &amp; stamp</small></button>
+      <button data-v="digital">📱 Digital<small>with my signature</small></button>
+    </div>
+  </div>
+  <details class="card" id="sigCard" open hidden>
+    <summary>Signature (digital)</summary>
+    <div class="body">
+      <div id="sigPrev"></div>
+      <button class="add" id="sigBtn">Upload signature (photo or PDF)</button>
+      <input type="file" id="sigFile" accept="image/*,application/pdf,.pdf" hidden>
+      <div class="hint" id="sigHint"></div>
+    </div>
+  </details>
   <details class="card" open>
     <summary>Patient</summary>
     <div class="body">
@@ -201,23 +220,11 @@
       <input id="f_disp_other" placeholder="Referral to / other (optional)" style="margin-top:8px">
     </div>
   </details>
-  <details class="card" id="sigCard" open hidden>
-    <summary>Signature (digital)</summary>
-    <div class="body">
-      <div id="sigPrev"></div>
-      <button class="add" id="sigBtn">Upload signature (photo or PDF)</button>
-      <input type="file" id="sigFile" accept="image/*,application/pdf,.pdf" hidden>
-      <div class="hint" id="sigHint"></div>
-    </div>
-  </details>
 </main>
 
 <datalist id="medList"></datalist>
 <datalist id="dxList"></datalist>
-<div class="go"><div class="mode" id="mode">
-  <button data-v="physical">🖨️ Physical (I sign &amp; stamp)</button>
-  <button data-v="digital">📱 Digital (with signature)</button>
-</div><div class="inner">
+<div class="go"><div class="inner">
   <button id="preview">Preview</button>
   <button id="make">Make PDF &amp; Send</button>
 </div></div>
@@ -649,7 +656,7 @@ function fileName() { return `Prescription_${val("pname").replace(/[^\w]+/g, "_"
 
 async function make(sendIt) {
   if (!val("pname")) { toast("Please write the patient's name"); $("#pname").focus(); return; }
-  if (!mode) { toast("Choose Physical or Digital first"); return; }
+  if (!mode) { toast("Choose Physical or Digital at the top first"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   let sig = null;
   if (mode === "digital") {
     sig = getSignature();
@@ -735,7 +742,7 @@ function setMode(m) {
   $("#mode").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === m));
   $("#make").textContent = m === "physical" ? "Make PDF to Print" : "Make PDF & Send";
   showSignature();
-  if (m === "digital" && !store.get("sig", null)) { $("#sigCard").open = true; $("#sigCard").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  if (m === "digital") $("#sigCard").open = true;
 }
 $("#mode").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.v); });
 if (mode) setMode(mode);
