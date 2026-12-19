@@ -238,6 +238,14 @@
   </details>
   </div>
 
+  <div class="card modecard" id="certOptCard" hidden>
+    <div class="modetitle">Certificate format</div>
+    <div class="mode" id="certOpt">
+      <button data-v="1">Option 1<small>patient signature + ID marks</small></button>
+      <button data-v="2">Option 2<small>ID marks only, no patient sign</small></button>
+    </div>
+  </div>
+
   <div id="leaveForm" hidden>
   <details class="card" open>
     <summary>Medical certificate for leave</summary>
@@ -950,13 +958,13 @@ function readCert(kind) {
     };
   }
   if (kind === "leave") return {
-    type: "leave", certNo: val("l_no"), date: fmtYmd(val("l_date")), title: CL.lTitle.get(), name: val("l_name"), age: val("l_age"),
+    type: "leave", option: certOpt, certNo: val("l_no"), date: fmtYmd(val("l_date")), title: CL.lTitle.get(), name: val("l_name"), age: val("l_age"),
     address: val("l_addr"), diagnosis: val("l_dx"), what: CL.lWhat.get(), days: val("l_days"),
     from: fmtYmd(val("l_start")), to: fmtYmd(val("l_end")), toYmd: val("l_end"), remarks: val("l_remarks"),
     marks: [val("l_id1"), val("l_id2")], place: val("l_place"),
   };
   return {
-    type: "fitness", certNo: nextNo("fit"), refNo: val("f_ref"), date: fmtYmd(val("f_date")), title: CL.fTitle.get(), name: val("f_name"),
+    type: "fitness", option: certOpt, certNo: nextNo("fit"), refNo: val("f_ref"), date: fmtYmd(val("f_date")), title: CL.fTitle.get(), name: val("f_name"),
     what: CL.fWhat.get(), fitFrom: fmtYmd(val("f_fit")), place: val("f_place"),
   };
 }
@@ -1031,11 +1039,13 @@ async function buildCertPDF(c, sig) {
     topRow("Certificate No.:", c.certNo); y -= 38;
     title("MEDICAL CERTIFICATE FOR LEAVE"); y -= 26;
     // patient signature / thumb impression box with identification marks
-    const bh = 70;
+    const bh = 70, withSign = c.option !== "2";
     page.drawRectangle({ x: L, y: y - bh, width: W, height: bh, color: rgb(0.97, 0.975, 0.985), borderColor: LINE, borderWidth: 0.8 });
-    txt("Patient Signature / Thumb Impression:", L + 10, y - 18, bold, 10);
-    page.drawLine({ start: { x: L + 10, y: y - bh + 14 }, end: { x: L + 215, y: y - bh + 14 }, thickness: 0.6, color: INK });
-    const mx = L + W / 2 + 10;
+    if (withSign) {
+      txt("Patient Signature / Thumb Impression:", L + 10, y - 18, bold, 10);
+      page.drawLine({ start: { x: L + 10, y: y - bh + 14 }, end: { x: L + 215, y: y - bh + 14 }, thickness: 0.6, color: INK });
+    }
+    const mx = withSign ? L + W / 2 + 10 : L + 10; // option 2: identification marks across the whole box
     txt("Identification Marks:", mx, y - 18, bold, 10);
     c.marks.forEach((m, i) => {
       txt(`${i + 1}.`, mx, y - 36 - i * 17, reg, 10);
@@ -1045,7 +1055,7 @@ async function buildCertPDF(c, sig) {
     const p1 = [N("This is to certify that I, "), B(DOCTOR_IN_TEXT), N(", have personally examined "), B(who)];
     if (c.age) p1.push(N(", aged "), B(c.age), N(" years"));
     if (c.address) p1.push(N(", residing at "), B(c.address));
-    p1.push(N(", whose signature / thumb impression is attested above."));
+    p1.push(N(withSign ? ", whose signature / thumb impression is attested above." : ", whose identification marks are noted above."));
     para(p1); y -= 10;
     const nDays = parseInt(c.days, 10);
     para([N("Based on my clinical examination and assessment, the patient is suffering from "), B(c.diagnosis || blank),
@@ -1081,12 +1091,14 @@ async function buildCertPDF(c, sig) {
     topRow("Ref. Certificate No.:", c.refNo); y -= 36;
     const [he, his] = pron(c.title);
     para([N("I, "), B(DOCTOR_IN_TEXT), N(", do hereby certify that I have carefully examined "), B(who),
-      N(`, whose signature is attested below, and find that ${he} has recovered from ${his} illness and is now `),
+      N(`${c.option === "2" ? "" : ", whose signature is attested below,"} and find that ${he} has recovered from ${his} illness and is now `),
       B(`medically fit to resume normal ${c.what || "duties / classes"}`), N(" with effect from "), B(c.fitFrom || blank), N(".")]);
     y -= 48;
     await signBlock(y);
-    txt("Patient Signature:", L, y + 2, bold, 11);
-    page.drawLine({ start: { x: L + 100, y: y + 1 }, end: { x: L + 230, y: y + 1 }, thickness: 0.6, color: INK });
+    if (c.option !== "2") {
+      txt("Patient Signature:", L, y + 2, bold, 11);
+      page.drawLine({ start: { x: L + 100, y: y + 1 }, end: { x: L + 230, y: y + 1 }, thickness: 0.6, color: INK });
+    }
     txt("Place & Date:", L, y - 22, bold, 11); txt([c.place, c.date].filter(Boolean).join(", ") || blank, L + 76, y - 22, reg, 11);
     y -= 58;
   }
@@ -1103,10 +1115,19 @@ function numWords(n) {
   return String(n);
 }
 
+let certOpt = store.get("certOpt", "1");
+function setCertOpt(o) {
+  certOpt = o; store.set("certOpt", o);
+  $("#certOpt").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === o));
+}
+$("#certOpt").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setCertOpt(b.dataset.v); });
+setCertOpt(certOpt);
+
 function setDoc(d) {
   docType = d; store.set("docType", d);
   $("#doc").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === d));
   $("#rxForm").hidden = d !== "rx"; $("#leaveForm").hidden = d !== "leave"; $("#fitForm").hidden = d !== "fit"; $("#receiptForm").hidden = d !== "receipt";
+  $("#certOptCard").hidden = d !== "leave" && d !== "fit";
   $("header small").textContent = { rx: "New consultation", leave: "Leave certificate", fit: "Fitness certificate", receipt: "Fee receipt" }[d];
   $("#clear").textContent = d === "rx" ? "New patient" : d === "receipt" ? "New receipt" : "New certificate";
 }
