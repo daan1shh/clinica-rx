@@ -58,6 +58,7 @@
   .mode { display:flex; background:#f3f5f8; border-radius:14px; padding:4px; gap:4px; }
   .mode button { flex:1; border:0; background:none; border-radius:10px; padding:12px 6px; font-size:17px; font-weight:700; color:var(--muted); }
   .opt { font-size:13px; color:var(--muted); font-weight:500; }
+  .doc { display:grid; grid-template-columns:1fr 1fr; }
   .doc button { font-size:15px; }
   .mode button small { display:block; font-size:13px; font-weight:500; margin-top:2px; }
   .mode button.on { background:var(--navy); color:#fff; }
@@ -81,6 +82,7 @@
       <button data-v="rx">💊 Prescription<small>consultation</small></button>
       <button data-v="leave">🛏️ Leave<small>certificate</small></button>
       <button data-v="fit">✅ Fitness<small>certificate</small></button>
+      <button data-v="receipt">🧾 Fee receipt<small>consultation fee</small></button>
     </div>
   </div>
   <div class="card modecard">
@@ -266,6 +268,33 @@
       <label>Identification marks <span class="opt">optional</span></label>
       <input id="l_id1" placeholder="1. e.g. Mole on left cheek">
       <input id="l_id2" placeholder="2." style="margin-top:8px">
+    </div>
+  </details>
+  </div>
+
+  <div id="receiptForm" hidden>
+  <details class="card" open>
+    <summary>Consultation fee receipt</summary>
+    <div class="body">
+      <button class="add" id="fromRx">↺ Fill patient from prescription</button>
+      <div class="grid2">
+        <div><label for="r_date">Date</label><input id="r_date" type="date"></div>
+        <div><label for="r_no">Receipt No.</label><input id="r_no"></div>
+      </div>
+      <label>Received from</label>
+      <div class="chips" id="r_title"></div>
+      <label for="r_name">Name</label><input id="r_name" autocomplete="off" autocapitalize="words" placeholder="Patient name">
+      <div class="grid2">
+        <div><label for="r_age">Age</label><input id="r_age" inputmode="numeric" placeholder="Years"></div>
+        <div><label>Sex</label><div class="chips" id="r_sex"></div></div>
+      </div>
+      <label>Amount (Rs.)</label>
+      <div class="chips" id="r_amtChips"></div>
+      <input id="r_amt" inputmode="numeric" placeholder="or type the amount" style="margin-top:8px">
+      <div class="hint" id="r_words"></div>
+      <label>Paid by</label>
+      <div class="chips" id="r_mode"></div>
+      <div id="r_refBox" hidden><label for="r_ref">Transaction / cheque ref.</label><input id="r_ref" placeholder="Optional"></div>
     </div>
   </details>
   </div>
@@ -457,7 +486,7 @@ function resetForm() {
   $("#complaints").innerHTML = ""; $("#meds").innerHTML = ""; $("#bmiOut").textContent = "";
   addComplaint(); addMed(); window.scrollTo(0, 0); visitId = null; setToday(); certDefaults();
 }
-$("#clear").onclick = () => { resetForm(); const n = { rx: "pname", leave: "l_name", fit: "f_name" }[docType]; $("#" + n).focus(); };
+$("#clear").onclick = () => { resetForm(); const n = { rx: "pname", leave: "l_name", fit: "f_name", receipt: "r_name" }[docType]; $("#" + n).focus(); };
 
 // ================= PDF =================
 let letterheadBytes = null;
@@ -726,7 +755,8 @@ if (location.hash === "#setup") {
 function fileName() { return `Prescription_${val("pname").replace(/[^\w]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`; }
 
 async function make(sendIt) {
-  const isRx = docType === "rx", nameId = { rx: "pname", leave: "l_name", fit: "f_name" }[docType];
+  const isRx = docType === "rx", nameId = { rx: "pname", leave: "l_name", fit: "f_name", receipt: "r_name" }[docType];
+  if (docType === "receipt" && !val("r_amt")) { toast("Please enter the amount"); $("#r_amt").focus(); return; }
   if (!val(nameId)) { toast("Please write the patient's name"); $("#" + nameId).focus(); return; }
   if (!mode) { toast("Choose Physical or Digital at the top first"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   let sig = null;
@@ -742,15 +772,16 @@ async function make(sendIt) {
   else if (sendIt) {
     store.set("place", cert.place || store.get("place", "Noida"));
     if (cert.type === "leave") { usedNo("leave", cert.certNo); store.set("lastLeave", { certNo: cert.certNo, name: cert.name, title: cert.title, to: cert.toYmd, what: cert.what }); remember([], cert.diagnosis); }
+    else if (cert.type === "receipt") { usedNo("receipt", cert.receiptNo); store.set("lastFee", cert.amount); }
     else usedNo("fit", cert.certNo);
     const now = new Date();
     queueRecord({ ...cert, id: `${ymd(now).replace(/-/g, "")}-${cert.type}-${cert.certNo.replace(/[^\w]+/g, "-")}`, datetime: now.toISOString(), printType: mode, patient: { name: cert.name } });
   }
   const blob = new Blob([bytes], { type: "application/pdf" });
-  const fname = isRx ? fileName() : `${docType === "leave" ? "Leave_Certificate" : "Fitness_Certificate"}_${val(nameId).replace(/[^\w]+/g, "_")}_${ymd(new Date())}.pdf`;
+  const fname = isRx ? fileName() : `${{ leave: "Leave_Certificate", fit: "Fitness_Certificate", receipt: "Fee_Receipt" }[docType]}_${val(nameId).replace(/[^\w]+/g, "_")}_${ymd(new Date())}.pdf`;
   const file = new File([blob], fname, { type: "application/pdf" });
   if (sendIt && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: isRx ? "Prescription" : "Medical certificate" }); return; }
+    try { await navigator.share({ files: [file], title: isRx ? "Prescription" : docType === "receipt" ? "Fee receipt" : "Medical certificate" }); return; }
     catch (e) { if (e.name === "AbortError") return; }
   }
   const url = URL.createObjectURL(blob);
@@ -837,6 +868,10 @@ const CL = {
   lWhat: chips("l_what", ["duty", "classes", "duty / classes"]),
   lDays: chips("l_dayChips", ["1", "2", "3", "5", "7", "10", "14", "21", "30"]),
   fTitle: chips("f_title", ["Mr.", "Ms.", "Mrs.", "Master", "Baby"]),
+  rTitle: chips("r_title", ["Mr.", "Ms.", "Mrs.", "Master", "Baby"]),
+  rSex: chips("r_sex", ["Male", "Female"]),
+  rAmt: chips("r_amtChips", ["300", "500", "700", "1000", "1500"]),
+  rMode: chips("r_mode", ["Cash", "UPI", "Card", "Cheque"]),
   fWhat: chips("f_what", ["duties", "classes", "duties / classes"]),
 };
 const fromYmd = v => { if (!v) return null; const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -860,16 +895,40 @@ $("#l_end").addEventListener("change", () => {
 // certificate numbers: ML/2026/001, FC/2026/001 (counted on this phone)
 function nextNo(kind) {
   const y = new Date().getFullYear(), c = store.get("certCount", {}), k = kind + y;
-  return `${kind === "leave" ? "ML" : "FC"}/${y}/${String((c[k] || 0) + 1).padStart(3, "0")}`;
+  return `${{ leave: "ML", fit: "FC", receipt: "RC" }[kind]}/${y}/${String((c[k] || 0) + 1).padStart(3, "0")}`;
 }
 function usedNo(kind, no) {
   if (no !== nextNo(kind)) return;
   const y = new Date().getFullYear(), c = store.get("certCount", {}); c[kind + y] = (c[kind + y] || 0) + 1; store.set("certCount", c);
 }
+// amount in Indian words: 1,25,000 -> One Lakh Twenty-Five Thousand
+function rupeeWords(n) {
+  const w = x => x < 20 ? ONES[x] : TENS[Math.floor(x / 10)] + (x % 10 ? "-" + ONES[x % 10] : "");
+  const three = x => (x >= 100 ? ONES[Math.floor(x / 100)] + " hundred" + (x % 100 ? " " : "") : "") + (x % 100 ? w(x % 100) : "");
+  if (!n) return "Zero";
+  const parts = [], cr = Math.floor(n / 1e7), lk = Math.floor(n / 1e5) % 100, th = Math.floor(n / 1e3) % 100, rest = n % 1000;
+  if (cr) parts.push(three(cr) + " crore"); if (lk) parts.push(w(lk) + " lakh"); if (th) parts.push(w(th) + " thousand"); if (rest) parts.push(three(rest));
+  return parts.join(" ").replace(/(^|[\s-])\w/g, m => m.toUpperCase());
+}
+function showWords() { const a = Number(val("r_amt").replace(/[^\d]/g, "")); $("#r_words").textContent = a ? `Rupees ${rupeeWords(a)} Only` : ""; CL.rAmt.set(String(a)); }
+$("#r_amtChips").addEventListener("click", () => setTimeout(() => { const v = CL.rAmt.get(); if (v) { $("#r_amt").value = v; showWords(); } }));
+$("#r_amt").addEventListener("input", showWords);
+$("#r_mode").addEventListener("click", () => setTimeout(() => { $("#r_refBox").hidden = !CL.rMode.get() || CL.rMode.get() === "Cash"; }));
+$("#fromRx").onclick = () => {
+  if (!val("pname")) { toast("No patient in the prescription form yet"); return; }
+  $("#r_name").value = val("pname"); $("#r_age").value = val("page"); CL.rSex.set(C.sex.get());
+  CL.rTitle.set(C.sex.get() === "Male" ? "Mr." : C.sex.get() === "Female" ? "Ms." : "");
+  if (val("pdate")) $("#r_date").value = val("pdate");
+  toast("Filled from prescription");
+};
+
 function certDefaults() {
   const t = ymd(new Date()), place = store.get("place", "Noida");
   $("#l_date").value = t; $("#l_start").value = t; $("#f_date").value = t; $("#f_fit").value = t;
   $("#l_no").value = nextNo("leave"); $("#l_place").value = place; $("#f_place").value = place;
+  $("#r_date").value = t; $("#r_no").value = nextNo("receipt");
+  const lastAmt = store.get("lastFee", ""); if (lastAmt) { $("#r_amt").value = lastAmt; showWords(); }
+  CL.rMode.set("Cash"); $("#r_refBox").hidden = true;
 }
 $("#fromLeave").onclick = () => {
   const l = store.get("lastLeave", null);
@@ -883,6 +942,13 @@ $("#fromLeave").onclick = () => {
 const pron = t => t === "Mr." || t === "Master" ? ["he", "his"] : t === "Ms." || t === "Mrs." ? ["she", "her"] : ["he / she", "his / her"];
 
 function readCert(kind) {
+  if (kind === "receipt") {
+    const amount = val("r_amt").replace(/[^\d]/g, "");
+    return {
+      type: "receipt", receiptNo: val("r_no"), certNo: val("r_no"), date: fmtYmd(val("r_date")), title: CL.rTitle.get(), name: val("r_name"),
+      age: val("r_age"), sex: CL.rSex.get(), amount, words: amount ? rupeeWords(Number(amount)) : "", mode: CL.rMode.get(), ref: val("r_ref"),
+    };
+  }
   if (kind === "leave") return {
     type: "leave", certNo: val("l_no"), date: fmtYmd(val("l_date")), title: CL.lTitle.get(), name: val("l_name"), age: val("l_age"),
     address: val("l_addr"), diagnosis: val("l_dx"), what: CL.lWhat.get(), days: val("l_days"),
@@ -903,12 +969,15 @@ async function buildCertPDF(c, sig) {
   const src = await PDFDocument.load(letterheadBytes);
   const PW = 595, PH = 841, HEAD = 146;
   const head = await pdf.embedPage(src.getPage(0), { left: 0, bottom: PH - HEAD, right: PW, top: PH }); // top part only, no footer
+  const addr = await pdf.embedPage(src.getPage(0), { left: 120, bottom: PH - 703, right: 475, top: PH - 689 }); // "CLINICA Rx Address ..." line
   const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold), ital = await pdf.embedFont(StandardFonts.HelveticaOblique);
   const INK = rgb(0.1, 0.12, 0.16), GREY = rgb(0.4, 0.42, 0.46), LINE = rgb(0.75, 0.78, 0.82);
   const page = pdf.addPage([PW, PH]);
   page.drawPage(head, { x: 0, y: PH - HEAD });
+  page.drawRectangle({ x: 24, y: PH - 139, width: 212, height: 68, color: rgb(1, 1, 1) }); // hide the Timings block, as he asked
+  page.drawPage(addr, { x: (PW - addr.width) / 2, y: PH - HEAD - 18 });
   const L = 56, R = 539, W = R - L;
-  let y = PH - HEAD - 34;
+  let y = PH - HEAD - 50;
   const txt = (s, x, yy, f = reg, size = 11, color = INK) => page.drawText(clean(s), { x, y: yy, size, font: f, color });
   const width = (s, f, size) => f.widthOfTextAtSize(clean(s), size);
   const center = (s, yy, f, size, color = INK) => txt(s, PW / 2 - width(s, f, size) / 2, yy, f, size, color);
@@ -951,7 +1020,7 @@ async function buildCertPDF(c, sig) {
     }
     page.drawLine({ start: { x: R - 200, y: yy }, end: { x: R, y: yy }, thickness: 0.7, color: INK });
     const cl = (s, yy2, f, size, col) => txt(s, cx - width(s, f, size) / 2, yy2, f, size, col);
-    cl(sig ? "Digitally signed" : "Signature & Official Stamp", yy - 13, bold, 10);
+    cl(sig ? "Digitally signed" : c.type === "receipt" ? "Authorized Signatory / Doctor's Stamp" : "Signature & Official Stamp", yy - 13, bold, 10);
     cl(DOCTOR_SIGN.join(", "), yy - 27, reg, 9.5);
     cl(DOCTOR_REG, yy - 40, reg, 9, GREY);
   }
@@ -990,6 +1059,22 @@ async function buildCertPDF(c, sig) {
     txt("Place:", L, y + 2, bold, 11); txt(c.place || blank, L + 40, y + 2, reg, 11);
     txt("Date:", L, y - 22, bold, 11); txt(c.date || blank, L + 40, y - 22, reg, 11);
     y -= 58;
+  } else if (c.type === "receipt") {
+    // title in a light box, like his sample
+    const t = "CONSULTATION FEE RECEIPT", tw = width(t, bold, 12.5);
+    page.drawRectangle({ x: PW / 2 - tw / 2 - 16, y: y - 7, width: tw + 32, height: 24, color: rgb(0.93, 0.95, 0.98), borderColor: LINE, borderWidth: 0.8 });
+    center(t, y, bold, 12.5, rgb(0.12, 0.23, 0.39)); y -= 40;
+    topRow("Receipt No.:", c.receiptNo); y -= 34;
+    const ageSex = [c.age && c.age + " yrs", c.sex].filter(Boolean).join(" / ");
+    para([N("Received with thanks from "), B(who), N(" ("), N("Age / Sex: "), B(ageSex || blank), N(") the sum of "),
+      B(c.amount ? `Rupees ${c.words} Only` : "Rupees " + blank), N(" towards "), B("Medical Consultation Fee"), N(" by "),
+      B(c.mode || "Cash / UPI / Card / Cheque"), ...(c.ref ? [N(" (Txn Ref: "), B(c.ref), N(")")] : []), N(".")]);
+    y -= 50;
+    // amount box bottom-left, signature bottom-right
+    page.drawRectangle({ x: L, y: y - 8, width: 170, height: 34, borderColor: rgb(0.12, 0.23, 0.39), borderWidth: 1.2 });
+    txt("Rs.", L + 12, y + 4, bold, 13); txt((c.amount ? Number(c.amount).toLocaleString("en-IN") : "") + " /-", L + 42, y + 4, bold, 13);
+    await signBlock(y + 10);
+    y -= 48;
   } else {
     title("CERTIFICATE OF MEDICAL FITNESS TO RETURN TO DUTY"); y -= 18;
     center("(To be issued upon completion of rest period / recovery)", y, ital, 10, GREY); y -= 32;
@@ -1021,9 +1106,9 @@ function numWords(n) {
 function setDoc(d) {
   docType = d; store.set("docType", d);
   $("#doc").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === d));
-  $("#rxForm").hidden = d !== "rx"; $("#leaveForm").hidden = d !== "leave"; $("#fitForm").hidden = d !== "fit";
-  $("header small").textContent = { rx: "New consultation", leave: "Leave certificate", fit: "Fitness certificate" }[d];
-  $("#clear").textContent = d === "rx" ? "New patient" : "New certificate";
+  $("#rxForm").hidden = d !== "rx"; $("#leaveForm").hidden = d !== "leave"; $("#fitForm").hidden = d !== "fit"; $("#receiptForm").hidden = d !== "receipt";
+  $("header small").textContent = { rx: "New consultation", leave: "Leave certificate", fit: "Fitness certificate", receipt: "Fee receipt" }[d];
+  $("#clear").textContent = d === "rx" ? "New patient" : d === "receipt" ? "New receipt" : "New certificate";
 }
 $("#doc").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setDoc(b.dataset.v); });
 
