@@ -60,6 +60,8 @@
   .opt { font-size:13px; color:var(--muted); font-weight:500; }
   .doc { display:grid; grid-template-columns:1fr 1fr; }
   .doc button { font-size:15px; }
+  .doc button.wide { grid-column:span 2; }
+  .cks { display:flex; flex-direction:column; gap:8px; }
   .mode button small { display:block; font-size:13px; font-weight:500; margin-top:2px; }
   .mode button.on { background:var(--navy); color:#fff; }
   #make { flex:1; color:#fff; background:var(--green); box-shadow:0 4px 14px rgba(46,139,58,.35); }
@@ -82,7 +84,8 @@
       <button data-v="rx">💊 Prescription<small>consultation</small></button>
       <button data-v="leave">🛏️ Leave<small>certificate</small></button>
       <button data-v="fit">✅ Fitness<small>certificate</small></button>
-      <button data-v="receipt">🧾 Fee receipt<small>consultation fee</small></button>
+      <button data-v="exam">🩺 Fitness exam<small>detailed format</small></button>
+      <button data-v="receipt" class="wide">🧾 Fee receipt<small>consultation fee</small></button>
     </div>
   </div>
   <div class="card modecard">
@@ -328,7 +331,80 @@
     </div>
   </details>
   </div>
+
+  <div id="examForm" hidden>
+  <details class="card" open>
+    <summary>1. Patient identification</summary>
+    <div class="body">
+      <div class="grid2">
+        <div><label for="x_date">Date of examination</label><input id="x_date" type="date"></div>
+        <div><label for="x_time">Time</label><input id="x_time" type="time"></div>
+      </div>
+      <label>Patient</label>
+      <div class="chips" id="x_title"></div>
+      <label for="x_name">Full name</label><input id="x_name" autocomplete="off" autocapitalize="words" placeholder="Patient name">
+      <div class="grid2">
+        <div><label for="x_age">Age</label><input id="x_age" inputmode="numeric" placeholder="Years"></div>
+        <div><label>Sex</label><div class="chips" id="x_sex"></div></div>
+      </div>
+      <label for="x_parent">Parent / spouse name</label><input id="x_parent" autocapitalize="words" placeholder="Optional">
+      <label for="x_dob">Date of birth <span class="opt">optional</span></label><input id="x_dob" type="date">
+      <label for="x_addr">Residential address</label><input id="x_addr" placeholder="Address">
+      <div class="grid2">
+        <div><label for="x_idtype">Govt ID type</label><input id="x_idtype" list="idList" placeholder="e.g. Aadhaar"></div>
+        <div><label for="x_id4">Last 4 digits</label><input id="x_id4" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+      </div>
+      <label for="x_mobile">Contact number</label><input id="x_mobile" inputmode="tel" placeholder="Mobile">
+      <label for="x_mark">Identification mark</label><input id="x_mark" placeholder="e.g. Mole on left cheek">
+    </div>
+  </details>
+  <details class="card" open>
+    <summary>2. Purpose</summary>
+    <div class="body">
+      <div class="chips" id="x_purpose"></div>
+      <input id="x_purpose_other" placeholder="Other purpose (optional)" style="margin-top:8px">
+    </div>
+  </details>
+  <details class="card" open>
+    <summary>3. Examination</summary>
+    <div class="body">
+      <button class="add" id="x_normal">✓ Fill normal findings</button>
+      <div class="grid2">
+        <div><label for="x_height">Height (cm)</label><input id="x_height" inputmode="decimal"></div>
+        <div><label for="x_weight">Weight (kg)</label><input id="x_weight" inputmode="decimal"></div>
+        <div><label for="x_pulse">Pulse (/min)</label><input id="x_pulse" inputmode="numeric"></div>
+        <div class="bpbox" style="grid-column:auto"><label>BP (mmHg)</label><div class="bp"><input id="x_sys" inputmode="numeric" placeholder="120"><span>/</span><input id="x_dia" inputmode="numeric" placeholder="80"></div></div>
+        <div><label for="x_temp">Temperature (°F)</label><input id="x_temp" inputmode="decimal"></div>
+        <div><label for="x_rr">Resp. rate (/min)</label><input id="x_rr" inputmode="numeric"></div>
+        <div><label for="x_spo2">SpO2 (%)</label><input id="x_spo2" inputmode="numeric"></div>
+        <div><label for="x_colour">Colour vision</label><input id="x_colour"></div>
+        <div><label for="x_visr">Vision right</label><input id="x_visr" placeholder="6/6"></div>
+        <div><label for="x_visl">Vision left</label><input id="x_visl" placeholder="6/6"></div>
+      </div>
+      <label for="x_ent">Hearing &amp; ENT</label><input id="x_ent">
+      <label for="x_gen">General physical status</label><input id="x_gen">
+      <label for="x_cvs">Cardiovascular &amp; respiratory</label><input id="x_cvs">
+      <label for="x_abd">Abdomen, musculoskeletal &amp; neurological</label><input id="x_abd">
+      <label for="x_inv">Investigations reviewed (with date)</label><input id="x_inv" placeholder="Optional">
+    </div>
+  </details>
+  <details class="card" open>
+    <summary>4. Result</summary>
+    <div class="body">
+      <div class="chips" id="x_result"></div>
+      <div id="x_recBox" hidden class="grid2">
+        <div><label for="x_absFrom">Absent from</label><input id="x_absFrom" type="date"></div>
+        <div><label for="x_absTo">to</label><input id="x_absTo" type="date"></div>
+      </div>
+      <div id="x_restrBox" hidden><label for="x_restr">Restrictions / reason</label><input id="x_restr"></div>
+      <label for="x_valid">Validity period <span class="opt">optional</span></label><input id="x_valid" placeholder="If the requesting body asks for one">
+      <label for="x_place">Place</label><input id="x_place">
+    </div>
+  </details>
+  </div>
 </main>
+
+<datalist id="idList"><option value="Aadhaar"><option value="PAN"><option value="Passport"><option value="Driving Licence"><option value="Voter ID"></datalist>
 
 <datalist id="medList"></datalist>
 <datalist id="dxList"></datalist>
@@ -494,7 +570,7 @@ function resetForm() {
   $("#complaints").innerHTML = ""; $("#meds").innerHTML = ""; $("#bmiOut").textContent = "";
   addComplaint(); addMed(); window.scrollTo(0, 0); visitId = null; setToday(); certDefaults();
 }
-$("#clear").onclick = () => { resetForm(); const n = { rx: "pname", leave: "l_name", fit: "f_name", receipt: "r_name" }[docType]; $("#" + n).focus(); };
+$("#clear").onclick = () => { resetForm(); const n = { rx: "pname", leave: "l_name", fit: "f_name", exam: "x_name", receipt: "r_name" }[docType]; $("#" + n).focus(); };
 
 // ================= PDF =================
 let letterheadBytes = null;
@@ -763,7 +839,7 @@ if (location.hash === "#setup") {
 function fileName() { return `Prescription_${val("pname").replace(/[^\w]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`; }
 
 async function make(sendIt) {
-  const isRx = docType === "rx", nameId = { rx: "pname", leave: "l_name", fit: "f_name", receipt: "r_name" }[docType];
+  const isRx = docType === "rx", nameId = { rx: "pname", leave: "l_name", fit: "f_name", exam: "x_name", receipt: "r_name" }[docType];
   if (docType === "receipt" && !val("r_amt")) { toast("Please enter the amount"); $("#r_amt").focus(); return; }
   if (!val(nameId)) { toast("Please write the patient's name"); $("#" + nameId).focus(); return; }
   if (!mode) { toast("Choose Physical or Digital at the top first"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -781,12 +857,13 @@ async function make(sendIt) {
     store.set("place", cert.place || store.get("place", "Noida"));
     if (cert.type === "leave") { usedNo("leave", cert.certNo); store.set("lastLeave", { certNo: cert.certNo, name: cert.name, title: cert.title, to: cert.toYmd, what: cert.what }); remember([], cert.diagnosis); }
     else if (cert.type === "receipt") { usedNo("receipt", cert.receiptNo); store.set("lastFee", cert.amount); }
+    else if (cert.type === "exam") usedNo("exam", cert.certNo);
     else usedNo("fit", cert.certNo);
     const now = new Date();
     queueRecord({ ...cert, id: `${ymd(now).replace(/-/g, "")}-${cert.type}-${cert.certNo.replace(/[^\w]+/g, "-")}`, datetime: now.toISOString(), printType: mode, patient: { name: cert.name } });
   }
   const blob = new Blob([bytes], { type: "application/pdf" });
-  const fname = isRx ? fileName() : `${{ leave: "Leave_Certificate", fit: "Fitness_Certificate", receipt: "Fee_Receipt" }[docType]}_${val(nameId).replace(/[^\w]+/g, "_")}_${ymd(new Date())}.pdf`;
+  const fname = isRx ? fileName() : `${{ leave: "Leave_Certificate", fit: "Fitness_Certificate", exam: "Medical_Fitness_Certificate", receipt: "Fee_Receipt" }[docType]}_${val(nameId).replace(/[^\w]+/g, "_")}_${ymd(new Date())}.pdf`;
   const file = new File([blob], fname, { type: "application/pdf" });
   if (sendIt && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: isRx ? "Prescription" : docType === "receipt" ? "Fee receipt" : "Medical certificate" }); return; }
@@ -870,6 +947,8 @@ if (mode) setMode(mode);
 // ================= Certificates =================
 const DOCTOR_REG = "DMC Reg. No. 33152   |   MCI Reg. No. 17978";
 const DOCTOR_IN_TEXT = "Dr (Major) MD Yusuf Muzaffar";
+const PURPOSES = ["Pre-employment / Joining Duty", "Rejoining After Illness", "Academic Admission", "Sports / Travel"];
+const RESULTS = ["Fit", "Fit on Recovery", "Fit with Restrictions / Temporarily Unfit"];
 let docType = store.get("docType", "rx");
 const CL = {
   lTitle: chips("l_title", ["Mr.", "Ms.", "Mrs.", "Master", "Baby"]),
@@ -881,6 +960,10 @@ const CL = {
   rAmt: chips("r_amtChips", ["300", "500", "700", "1000", "1500"]),
   rMode: chips("r_mode", ["Cash", "UPI", "Card", "Cheque"]),
   fWhat: chips("f_what", ["duties", "classes", "duties / classes"]),
+  xTitle: chips("x_title", ["Mr.", "Ms.", "Mrs.", "Master", "Baby"]),
+  xSex: chips("x_sex", ["Male", "Female"]),
+  xPurpose: chips("x_purpose", PURPOSES, true),
+  xResult: chips("x_result", RESULTS),
 };
 const fromYmd = v => { if (!v) return null; const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
 const fmtYmd = v => { const d = fromYmd(v); return d ? d.toLocaleDateString("en-GB") : ""; };
@@ -903,7 +986,7 @@ $("#l_end").addEventListener("change", () => {
 // certificate numbers: ML/2026/001, FC/2026/001 (counted on this phone)
 function nextNo(kind) {
   const y = new Date().getFullYear(), c = store.get("certCount", {}), k = kind + y;
-  return `${{ leave: "ML", fit: "FC", receipt: "RC" }[kind]}/${y}/${String((c[k] || 0) + 1).padStart(3, "0")}`;
+  return `${{ leave: "ML", fit: "FC", exam: "MF", receipt: "RC" }[kind]}/${y}/${String((c[k] || 0) + 1).padStart(3, "0")}`;
 }
 function usedNo(kind, no) {
   if (no !== nextNo(kind)) return;
@@ -937,7 +1020,18 @@ function certDefaults() {
   $("#r_date").value = t; $("#r_no").value = nextNo("receipt");
   const lastAmt = store.get("lastFee", ""); if (lastAmt) { $("#r_amt").value = lastAmt; showWords(); }
   CL.rMode.set("Cash"); $("#r_refBox").hidden = true;
+  $("#x_date").value = t; $("#x_time").value = new Date().toTimeString().slice(0, 5); $("#x_place").value = place;
+  CL.xResult.set("Fit"); xResultBoxes();
 }
+function xResultBoxes() { const r = CL.xResult.get(); $("#x_recBox").hidden = r !== RESULTS[1]; $("#x_restrBox").hidden = r !== RESULTS[2]; }
+$("#x_result").addEventListener("click", () => setTimeout(xResultBoxes));
+$("#x_title").addEventListener("click", () => setTimeout(() => { const t = CL.xTitle.get(); if (t) CL.xSex.set(t === "Mr." || t === "Master" ? "Male" : t === "Baby" ? CL.xSex.get() : "Female"); }));
+$("#x_sys").addEventListener("input", e => { if (e.target.value.length >= 3) $("#x_dia").focus(); });
+$("#x_normal").onclick = () => {
+  const n = { x_ent: "Normal", x_gen: "Good, well built", x_cvs: "S1 S2 normal, chest clear", x_abd: "Soft, non-tender; no deficit", x_colour: "Normal", x_visr: "6/6", x_visl: "6/6" };
+  Object.entries(n).forEach(([id, v]) => { if (!val(id)) $("#" + id).value = v; });
+  toast("Normal findings filled. Change anything that differs.");
+};
 $("#fromLeave").onclick = () => {
   const l = store.get("lastLeave", null);
   if (!l) { toast("No leave certificate made on this phone yet"); return; }
@@ -955,6 +1049,18 @@ function readCert(kind) {
     return {
       type: "receipt", receiptNo: val("r_no"), certNo: val("r_no"), date: fmtYmd(val("r_date")), title: CL.rTitle.get(), name: val("r_name"),
       age: val("r_age"), sex: CL.rSex.get(), amount, words: amount ? rupeeWords(Number(amount)) : "", mode: CL.rMode.get(), ref: val("r_ref"),
+    };
+  }
+  if (kind === "exam") {
+    const s = val("x_sys"), d = val("x_dia"), dob = fmtYmd(val("x_dob"));
+    return {
+      type: "exam", option: certOpt, certNo: nextNo("exam"), date: fmtYmd(val("x_date")), time: val("x_time"), title: CL.xTitle.get(), name: val("x_name"),
+      age: val("x_age"), sex: CL.xSex.get(), parent: val("x_parent"), dob, address: val("x_addr"), idType: val("x_idtype"), id4: val("x_id4"),
+      mobile: val("x_mobile"), mark: val("x_mark"), purpose: CL.xPurpose.get(), purposeOther: val("x_purpose_other"),
+      exam: { height: val("x_height"), weight: val("x_weight"), pulse: val("x_pulse"), bp: s && d ? `${s}/${d}` : s || d, temp: val("x_temp"), rr: val("x_rr"),
+        spo2: val("x_spo2"), visR: val("x_visr"), visL: val("x_visl"), colour: val("x_colour"), ent: val("x_ent"), general: val("x_gen"), cvs: val("x_cvs"), abdomen: val("x_abd") },
+      investigations: val("x_inv"), result: CL.xResult.get(), absFrom: fmtYmd(val("x_absFrom")), absTo: fmtYmd(val("x_absTo")), restrictions: val("x_restr"),
+      validity: val("x_valid"), place: val("x_place"),
     };
   }
   if (kind === "leave") return {
@@ -1034,6 +1140,144 @@ async function buildCertPDF(c, sig) {
   }
   const who = [c.title, c.name].filter(Boolean).join(" ") || blank;
   const boxTop = y + 22;
+  if (c.type === "exam") { await examBody(); return pdf.save(); }
+
+  // ----- Detailed medical fitness certificate (his NMC / NABH template, minus the parts he struck out) -----
+  async function examBody() {
+    const NAVY = rgb(0.12, 0.23, 0.39), PALE = rgb(0.92, 0.95, 0.98), FS = 8.6;
+    const XL = 40, XR = 555, XW = XR - XL;
+    y = PH - HEAD - 30;
+    const fit = (s, f, size, max) => { s = clean(s); while (s.length > 1 && width(s, f, size) > max) s = s.slice(0, -1); return s; };
+    const uline = (x1, x2, yy) => page.drawLine({ start: { x: x1, y: yy - 1.5 }, end: { x: x2, y: yy - 1.5 }, thickness: 0.5, color: GREY });
+    // label: value (or a blank line) in one bordered cell
+    function cell(x, w, top, h, label, value, stacked = false) {
+      page.drawRectangle({ x, y: top - h, width: w, height: h, borderColor: LINE, borderWidth: 0.7 });
+      const ly = top - 11.5;
+      txt(label, x + 5, ly, bold, FS);
+      const vx = stacked ? x + 5 : x + 5 + width(label, bold, FS) + 4, vy = stacked ? ly - 12 : ly, vmax = x + w - 6 - vx;
+      if (value) txt(fit(value, reg, FS + 0.4, vmax), vx, vy, reg, FS + 0.4); else uline(vx, x + w - 8, vy);
+    }
+    function rowCells(cells, h = 17, stacked = false) {
+      let x = XL; const total = cells.reduce((a, c2) => a + (c2[2] || 1), 0);
+      cells.forEach(([label, value, part = 1]) => { const w = XW * part / total; cell(x, w, y, h, label, value, stacked); x += w; });
+      y -= h;
+    }
+    function secHead(t) {
+      y -= 9;
+      page.drawRectangle({ x: XL, y: y - 15, width: XW, height: 15, color: PALE });
+      page.drawRectangle({ x: XL, y: y - 15, width: 3, height: 15, color: NAVY });
+      txt(t, XL + 9, y - 10.8, bold, 8.8, NAVY);
+      y -= 19;
+    }
+    function box(x, yy, on) {
+      page.drawRectangle({ x, y: yy - 1, width: 8, height: 8, borderColor: NAVY, borderWidth: 0.8 });
+      if (on) { page.drawLine({ start: { x: x + 1.5, y: yy + 3 }, end: { x: x + 3.4, y: yy + 0.6 }, thickness: 1.3, color: NAVY }); page.drawLine({ start: { x: x + 3.4, y: yy + 0.6 }, end: { x: x + 7.2, y: yy + 6.4 }, thickness: 1.3, color: NAVY }); }
+    }
+    const E = c.exam, unit = (v, u) => v ? `${v} ${u}` : "";
+    const withSign = c.option !== "2";
+
+    // title bar (the "Issued by ... NABH" line is left out, as he marked in red)
+    page.drawRectangle({ x: XL, y: y - 24, width: XW, height: 24, color: NAVY });
+    center("MEDICAL FITNESS CERTIFICATE", y - 16.5, bold, 13, rgb(1, 1, 1));
+    y -= 24;
+
+    secHead("1. CANDIDATE / PATIENT IDENTIFICATION (TWO IDENTIFIERS)");
+    rowCells([["Full Name:", c.name ? who : "", 2.2], ["Age / Sex:", [c.age && c.age + " Yrs", c.sex].filter(Boolean).join(" / "), 1]]);
+    rowCells([["Parent / Spouse Name:", c.parent, 2.2], ["Date of Birth:", c.dob, 1]]);
+    rowCells([["Residential Address:", c.address]]);
+    rowCells([["Government ID Type & Last 4 Digits:", [c.idType, c.id4 && "XXXX " + c.id4].filter(Boolean).join(" - ")], ["Contact Number:", c.mobile],
+      ["Date & Time of Examination:", [c.date, c.time && "at " + c.time].filter(Boolean).join(" ")]], 28, true);
+    rowCells([["Identification Mark (Mandatory):", c.mark]]);
+
+    secHead("2. PURPOSE OF CERTIFICATE");
+    page.drawRectangle({ x: XL, y: y - 20, width: XW, height: 20, borderColor: LINE, borderWidth: 0.7 });
+    let px = XL + 7; const py = y - 13;
+    PURPOSES.forEach(p => { box(px, py, c.purpose.includes(p)); txt(p, px + 12, py, reg, 8.2); px += 12 + width(p, reg, 8.2) + 12; });
+    box(px, py, !!c.purposeOther); txt("Other:", px + 12, py, reg, 8.2);
+    const ox = px + 12 + width("Other:", reg, 8.2) + 4;
+    if (c.purposeOther) { let fs = 8.2; while (fs > 5.5 && width(c.purposeOther, reg, fs) > XR - 6 - ox) fs -= 0.3; txt(fit(c.purposeOther, reg, fs, XR - 6 - ox), ox, py, reg, fs); } else uline(ox, XR - 8, py);
+    y -= 20;
+
+    secHead("3. CLINICAL EXAMINATION SUMMARY");
+    rowCells([["Height", unit(E.height, "centimetres")], ["Weight", unit(E.weight, "kilograms")], ["Pulse Rate", unit(E.pulse, "beats per minute")], ["Blood Pressure", unit(E.bp, "mmHg"), 1.35]], 28, true);
+    rowCells([["Temperature", E.temp ? E.temp + " F" : ""], ["Respiratory Rate", unit(E.rr, "breaths per minute")], ["Oxygen Saturation", unit(E.spo2, "percent")],
+      ["Visual Acuity & Colour Vision", E.visR || E.visL || E.colour ? `R ${E.visR || "-"}, L ${E.visL || "-"}; Colour ${E.colour || "-"}` : "", 1.35]], 28, true);
+    rowCells([["Hearing & Ear, Nose, Throat:", E.ent], ["General Physical Status:", E.general]]);
+    rowCells([["Cardiovascular & Respiratory:", E.cvs], ["Abdomen, Musculoskeletal & Neurological:", E.abdomen]], 28, true);
+    rowCells([["Relevant Investigations Reviewed (with Date, if any):", c.investigations]]);
+
+    secHead("4. CERTIFICATION STATEMENT");
+    const top4 = y; y -= 14;
+    { // statement, justified across the section
+      const pieces = [N("I, "), B(DOCTOR_IN_TEXT), N(", after careful personal clinical examination on "), B(c.date || blank), N(", certify that "), B(who),
+        N(withSign ? ", whose signature or thumb impression and identification mark are recorded on this form, has been evaluated for the stated purpose."
+                   : ", whose identification mark is recorded on this form, has been evaluated for the stated purpose.")];
+      paraAt(pieces, XL + 8, XW - 16, 9, 12.5);
+    }
+    y -= 4;
+    const res = c.result, line = (on, head, rest) => { box(XL + 8, y, on); txt(head, XL + 21, y, bold, 9); const hx = XL + 21 + width(head, bold, 9) + 4; rest(hx); y -= 14; };
+    line(res === RESULTS[0], "Fit:", hx => txt("Found free from physical or mental infirmity likely to interfere with the stated purpose.", hx, y, reg, 9));
+    line(res === RESULTS[1], "Fit on Recovery:", hx => {
+      const a = "Recovered from prior illness (absence from ", f1 = c.absFrom || "__________", b = " to ", f2 = c.absTo || "__________", e = ") and fit to resume duty.";
+      let x = hx; [[a, reg], [f1, c.absFrom ? bold : reg], [b, reg], [f2, c.absTo ? bold : reg], [e, reg]].forEach(([t, f]) => { txt(t, x, y, f, 9); x += width(t, f, 9); });
+    });
+    line(res === RESULTS[2], "Fit with Restrictions / Temporarily Unfit:", hx => { if (c.restrictions) txt(fit(c.restrictions, reg, 9, XR - 10 - hx), hx, y, reg, 9); else uline(hx, XR - 12, y); });
+    txt("Validity Period (if specified by requesting body):", XL + 8, y, bold, 9);
+    { const hx = XL + 8 + width("Validity Period (if specified by requesting body):", bold, 9) + 4; if (c.validity) txt(fit(c.validity, reg, 9, XR - 10 - hx), hx, y, reg, 9); else uline(hx, XR - 12, y); }
+    y -= 9;
+    page.drawRectangle({ x: XL, y, width: XW, height: top4 - y, borderColor: LINE, borderWidth: 0.7 });
+
+    // attestation boxes
+    y -= 10;
+    const bh = 118, half = XW / 2 - 5, bx2 = XL + half + 10, top = y;
+    [XL, bx2].forEach(x => page.drawRectangle({ x, y: top - bh, width: half, height: bh, borderColor: LINE, borderWidth: 0.7 }));
+    const pd = `Place: ${c.place || "____________"}     Date: ${c.date || "____/____/20____"}`;
+    if (withSign) {
+      txt("Candidate / Patient Attestation", XL + 8, top - 14, bold, 9);
+      txt("Signed or thumb-marked in the presence of the", XL + 8, top - 27, ital, 8.4, GREY);
+      txt("examining doctor:", XL + 8, top - 38, ital, 8.4, GREY);
+      txt("Signature / Left Thumb Impression:", XL + 8, top - 76, reg, 8.8); uline(XL + 8 + width("Signature / Left Thumb Impression:", reg, 8.8) + 4, XL + half - 10, top - 76);
+    } else {
+      txt("Candidate / Patient Identification", XL + 8, top - 14, bold, 9);
+      txt("Identification Mark:", XL + 8, top - 34, reg, 8.8);
+      if (c.mark) paraAt([B(c.mark)], XL + 8, half - 16, 9, 12, top - 48); else uline(XL + 8, XL + half - 10, top - 50);
+    }
+    txt(pd, XL + 8, top - bh + 10, reg, 8.8);
+    txt("Registered Medical Practitioner Authentication", bx2 + 8, top - 14, bold, 9);
+    const sy = top - 52;
+    txt("Signature & Official Seal:", bx2 + 8, sy, reg, 8.8);
+    const sx = bx2 + 8 + width("Signature & Official Seal:", reg, 8.8) + 4;
+    if (sig) {
+      const img = sig.type === "pdf" ? (await pdf.embedPdf(sig.bytes, [0]))[0] : await pdf.embedPng(sig.bytes);
+      let h = 32, w = img.width * h / img.height; const maxW = bx2 + half - 10 - sx; if (w > maxW) { w = maxW; h = img.height * w / img.width; }
+      const at = { x: sx + (maxW - w) / 2, y: sy - 2, width: w, height: h };
+      if (sig.type === "pdf") page.drawPage(img, at); else page.drawImage(img, at);
+    } else uline(sx, bx2 + half - 10, sy);
+    const kv = (k, v, yy) => { txt(k, bx2 + 8, yy, reg, 8.8); txt(fit(v, bold, 8.8, half - 20 - width(k, reg, 8.8)), bx2 + 12 + width(k, reg, 8.8), yy, bold, 8.8); };
+    kv("Full Name:", DOCTOR_IN_TEXT, top - 66);
+    kv("Recognised Qualification:", DOCTOR_SIGN[1], top - 78);
+    kv("Reg. No.:", DOCTOR_REG.replace(/\s+\|\s+/, " | "), top - 90);
+    txt(pd, bx2 + 8, top - bh + 10, reg, 8.8);
+    y = top - bh;
+  }
+  // justified paragraph at any x / width (used by the detailed format)
+  function paraAt(pieces, x0, w0, size, lh, startY) {
+    if (startY !== undefined) y = startY;
+    const words = [];
+    pieces.forEach(([t, f]) => clean(t).split(/(\s+)/).forEach(w => { if (w && !/^\s+$/.test(w)) words.push({ w, f }); else if (w) words.push({ space: true }); }));
+    const toks = []; let glue = false;
+    words.forEach(x => { if (x.space) { glue = false; return; } if (glue && toks.length) toks[toks.length - 1].parts.push(x); else toks.push({ parts: [x] }); glue = true; });
+    toks.forEach(t => t.width = t.parts.reduce((a, p) => a + width(p.w, p.f, size), 0));
+    const sp = width(" ", reg, size), lines = []; let cur = [], cw = 0;
+    toks.forEach(t => { if (cur.length && cw + sp + t.width > w0) { lines.push(cur); cur = []; cw = 0; } cw += (cur.length ? sp : 0) + t.width; cur.push(t); });
+    if (cur.length) lines.push(cur);
+    lines.forEach((ln, i) => {
+      const natural = ln.reduce((a, t) => a + t.width, 0), gap = i < lines.length - 1 && ln.length > 1 ? (w0 - natural) / (ln.length - 1) : sp;
+      let x = x0;
+      ln.forEach(t => { t.parts.forEach(p => { txt(p.w, x, y, p.f, size); x += width(p.w, p.f, size); }); x += gap; });
+      y -= lh;
+    });
+  }
 
   if (c.type === "leave") {
     topRow("Certificate No.:", c.certNo); y -= 38;
@@ -1126,9 +1370,9 @@ setCertOpt(certOpt);
 function setDoc(d) {
   docType = d; store.set("docType", d);
   $("#doc").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === d));
-  $("#rxForm").hidden = d !== "rx"; $("#leaveForm").hidden = d !== "leave"; $("#fitForm").hidden = d !== "fit"; $("#receiptForm").hidden = d !== "receipt";
-  $("#certOptCard").hidden = d !== "leave" && d !== "fit";
-  $("header small").textContent = { rx: "New consultation", leave: "Leave certificate", fit: "Fitness certificate", receipt: "Fee receipt" }[d];
+  $("#rxForm").hidden = d !== "rx"; $("#leaveForm").hidden = d !== "leave"; $("#fitForm").hidden = d !== "fit"; $("#receiptForm").hidden = d !== "receipt"; $("#examForm").hidden = d !== "exam";
+  $("#certOptCard").hidden = !["leave", "fit", "exam"].includes(d);
+  $("header small").textContent = { rx: "New consultation", leave: "Leave certificate", fit: "Fitness certificate", exam: "Medical fitness certificate", receipt: "Fee receipt" }[d];
   $("#clear").textContent = d === "rx" ? "New patient" : d === "receipt" ? "New receipt" : "New certificate";
 }
 $("#doc").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setDoc(b.dataset.v); });
